@@ -564,7 +564,7 @@ class Dashboard extends StatelessWidget {
           GridView.count(
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12,
-            childAspectRatio: .98,
+            childAspectRatio: .82,
             children: [
               _tile('AI Teacher Academy', 'सीखें, अभ्यास करें और AI टीचर से पूछें',
                 Icons.school_rounded, const Color(0xFFEAE3FF), const Color(0xFF7660C7), () => onTools('academy')),
