@@ -31,6 +31,14 @@ Future<void> pumpDashboardPhone(WidgetTester tester) async {
   await pumpApp(tester);
 }
 
+Future<void> pumpCalculatorPage(WidgetTester tester) async {
+  // Keep calculator behavior tests independent from dashboard scrolling and hit-testing.
+  await tester.pumpWidget(const MaterialApp(
+    home: UtilityModulePage(kind: 'calculator', title: 'Smart Calculator'),
+  ));
+  await tester.pumpAndSettle();
+}
+
 Future<void> flushStorage(WidgetTester tester) async {
   await tester.runAsync(() async { await Future<void>.delayed(const Duration(milliseconds: 300)); });
   await tester.pump();
@@ -192,10 +200,7 @@ void main() {
   });
 
   testWidgets('Business calculator exposes GST, discount and profit calculations', (tester) async {
-    await pumpDashboardPhone(tester);
-    await tester.ensureVisible(find.text('Smart Calculator'));
-    await tester.tap(find.text('Smart Calculator'));
-    await tester.pumpAndSettle();
+    await pumpCalculatorPage(tester);
     expect(find.text('कैलकुलेटर'), findsOneWidget);
     expect(find.text('GST'), findsOneWidget);
     expect(find.text('GST सहित'), findsNothing);
@@ -207,10 +212,7 @@ void main() {
   });
 
   testWidgets('Business calculator supports unlimited chained additions and continues after equals', (tester) async {
-    await pumpDashboardPhone(tester);
-    await tester.ensureVisible(find.text('Smart Calculator'));
-    await tester.tap(find.text('Smart Calculator'));
-    await tester.pumpAndSettle();
+    await pumpCalculatorPage(tester);
 
     await tester.tap(find.text('5').last);
     await tester.tap(find.text('+'));
@@ -230,10 +232,7 @@ void main() {
 
 
   testWidgets('Calculator shows each chained addition in its history', (tester) async {
-    await pumpDashboardPhone(tester);
-    await tester.ensureVisible(find.text('Smart Calculator'));
-    await tester.tap(find.text('Smart Calculator'));
-    await tester.pumpAndSettle();
+    await pumpCalculatorPage(tester);
     for (final key in ['5','+','5','+','5','=']) {
       await tester.tap(find.text(key));
     }
