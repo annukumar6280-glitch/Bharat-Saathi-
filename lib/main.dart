@@ -191,10 +191,10 @@ Color get muted=>const Color(0xFF68708F);
 Color get green=>const Color(0xFF0B9F83);
 Color get red=>const Color(0xFFDC4C64);
 Color get surfaceColor=>const Color(0xFFFFFBFF);
-Color get appBgColor=>const Color(0xFFECEFFF);
+Color get appBgColor=>const Color(0xFFF4F6FC);
 Color get borderColor=>const Color(0xFFD9D7F5);
 ThemeData buildAppTheme(bool dark){
- const ink=Color(0xFF25205C),primary=Color(0xFF6246EA),teal=Color(0xFF00A995),amber=Color(0xFFFFB02E),canvas=Color(0xFFECEFFF),line=Color(0xFFD9D7F5);
+ const ink=Color(0xFF25205C),primary=Color(0xFF6246EA),teal=Color(0xFF00A995),amber=Color(0xFFFFB02E),canvas=Color(0xFFF4F6FC),line=Color(0xFFE2E7F2);
  final scheme=ColorScheme.fromSeed(seedColor:primary,brightness:Brightness.light).copyWith(primary:primary,secondary:teal,tertiary:amber,surface:const Color(0xFFFFFBFF),onSurface:ink);
  return ThemeData(
   useMaterial3:true,brightness:Brightness.light,scaffoldBackgroundColor:canvas,colorScheme:scheme,
@@ -569,14 +569,14 @@ class Dashboard extends StatelessWidget {
                   english ? 'Smart Tools & Features' : 'स्मार्ट टूल और सुविधाएँ',
                   style: TextStyle(
                     color: navy,
-                    fontSize: 18,
+                    fontSize: 20,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
               ),
               Text(
                 english ? '6 useful features' : '6 उपयोगी सुविधाएँ',
-                style: TextStyle(color: muted, fontSize: 11),
+                style: const TextStyle(color: Color(0xFF68708F), fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -587,7 +587,7 @@ class Dashboard extends StatelessWidget {
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: 1.02,
+            childAspectRatio: .94,
             children: [
               _tile('AI Teacher Academy', 'सीखें, अभ्यास करें और AI टीचर से पूछें', Icons.school_rounded,
                   const Color(0xFFD4C5FF), () => onTools('academy')),
@@ -630,14 +630,14 @@ class Dashboard extends StatelessWidget {
       color: surfaceColor,
       elevation: 2.5,
       shadowColor: const Color(0x24526FC4),
-      borderRadius: BorderRadius.circular(19),
+      borderRadius: BorderRadius.circular(21),
       child: InkWell(
         onTap: tap,
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: BorderRadius.circular(21),
         child: Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(19),
+            borderRadius: BorderRadius.circular(21),
             gradient: LinearGradient(begin: Alignment.topLeft,end: Alignment.bottomRight,colors: darkModeEnabled ? [const Color(0xFF29205E),const Color(0xFF173E58)] : [Color.lerp(iconBg,Colors.white,.12)!,Color.lerp(iconBg,Colors.white,.48)!]),
             border: Border.all(color: darkModeEnabled ? borderColor : Color.lerp(iconBg,accent,.35)!),
             boxShadow: [BoxShadow(color: darkModeEnabled ? Colors.black.withValues(alpha:.16) : accent.withValues(alpha:.07),blurRadius:12,offset:const Offset(0,5))],
