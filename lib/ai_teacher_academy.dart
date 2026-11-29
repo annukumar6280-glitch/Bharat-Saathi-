@@ -1079,26 +1079,54 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       if (mounted) setState(() => _error = 'AI टीचर से सवाल पूछने के लिए पहले Bharat Saathi में लॉगिन करें।');
       return;
     }
-    setState(() { _asking = true; _error = null; _answer = null; _provider = ''; });
+    setState(() { _asking = true; _error = null; _answer = null; });
     try {
       String? imageBase64;
       String? imageMimeType;
       if (image != null) {
-        final bytes = await image.readAsBytes();
-        imageBase64 = base64Encode(bytes);
+        imageBase64 = base64Encode(await image.readAsBytes());
         final lowerPath = image.path.toLowerCase();
         imageMimeType = lowerPath.endsWith('.png') ? 'image/png'
             : lowerPath.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
       }
       final promptQuestion = question.isEmpty
-          ? 'कृपया इस किताब/नोट्स के फोटो में लिखे विषय को पहचानकर $_studentClass के स्तर पर सरल भाषा में समझाएँ। मुख्य बिंदु, उदाहरण और अभ्यास भी दें।'
+          ? 'इस किताब के फोटो में लिखे विषय को पहचानकर $_studentClass के स्तर पर सरल भाषा में समझाएँ। मुख्य बिंदु, उदाहरण और अभ्यास भी दें।'
           : question;
       final response = await Supabase.instance.client.functions.invoke(
         'ai-teacher-assistant',
         body: {
           'question': _learnerContext + '\nLearner question: ' + promptQuestion,
           'course': _topic,
-          '  @override
+          'part': _part,
+          'lesson': _lesson,
+          'language': widget.english ? 'English' : 'Hindi',
+          if (imageBase64 != null) 'imageBase64': imageBase64,
+          if (imageMimeType != null) 'imageMimeType': imageMimeType,
+        },
+      );
+      final data = response.data;
+      if (data is! Map || data['answer'] is! String) {
+        throw Exception(data is Map && data['error'] is String
+            ? data['error'] : 'AI टीचर से सही जवाब नहीं मिला।');
+      }
+      final answer = (data['answer'] as String).trim();
+      if (!mounted) return;
+      setState(() { _answer = answer; _question.clear(); _selectedImage = null; });
+      await _saveNotebookEntry(
+        question.isEmpty ? 'अपलोड की गई किताब की फोटो' : question,
+        answer,
+        imageName: image?.name,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'जवाब नहीं मिल पाया: ' + e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _asking = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
@@ -1159,7 +1187,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
             const SizedBox(width: 8),
             const Expanded(child: Text('आपकी पढ़ाई की नोटबुक',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
-            Text('${_notebookEntries.length} नोट्स',
+            Text(_notebookEntries.length.toString() + ' नोट्स',
               style: const TextStyle(fontSize: 12, color: Colors.blueGrey)),
           ]),
           const SizedBox(height: 8),
@@ -1177,41 +1205,35 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
               ]),
             ))
           else
-            ..._notebookEntries.map((entry) {
-              final created = DateTime.tryParse(entry['createdAt']?.toString() ?? '');
-              final dateLabel = created == null ? '' :
-                '${created.day.toString().padLeft(2, '0')}/${created.month.toString().padLeft(2, '0')}/${created.year}';
-              return Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      const Icon(Icons.help_outline_rounded, size: 18, color: Colors.indigo),
-                      const SizedBox(width: 6),
-                      const Expanded(child: Text('आपका सवाल', style: TextStyle(fontWeight: FontWeight.w800))),
-                      Text(dateLabel, style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
-                    ]),
-                    const SizedBox(height: 6),
-                    SelectableText(entry['question']?.toString() ?? '',
-                      style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
-                    if ((entry['imageName']?.toString() ?? '').isNotEmpty)
-                      Padding(padding: const EdgeInsets.only(top: 4),
-                        child: Text('📷 ${entry['imageName']}',
-                          style: const TextStyle(fontSize: 11, color: Colors.blueGrey))),
-                    const Divider(height: 22),
-                    const Row(children: [
-                      Icon(Icons.school_outlined, size: 18, color: Colors.deepPurple),
-                      SizedBox(width: 6),
-                      Text('AI Teacher का जवाब', style: TextStyle(fontWeight: FontWeight.w800)),
-                    ]),
-                    const SizedBox(height: 6),
-                    SelectableText(entry['answer']?.toString() ?? '',
-                      style: const TextStyle(height: 1.55)),
+            ..._notebookEntries.map((entry) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Row(children: [
+                    Icon(Icons.help_outline_rounded, size: 18, color: Colors.indigo),
+                    SizedBox(width: 6),
+                    Text('आपका सवाल', style: TextStyle(fontWeight: FontWeight.w800)),
                   ]),
-                ),
-              );
-            }),
+                  const SizedBox(height: 6),
+                  SelectableText(entry['question']?.toString() ?? '',
+                    style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
+                  if ((entry['imageName']?.toString() ?? '').isNotEmpty)
+                    Padding(padding: const EdgeInsets.only(top: 4),
+                      child: Text('फोटो: ' + entry['imageName'].toString(),
+                        style: const TextStyle(fontSize: 11, color: Colors.blueGrey))),
+                  const Divider(height: 22),
+                  const Row(children: [
+                    Icon(Icons.school_outlined, size: 18, color: Colors.deepPurple),
+                    SizedBox(width: 6),
+                    Text('AI Teacher का जवाब', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ]),
+                  const SizedBox(height: 6),
+                  SelectableText(entry['answer']?.toString() ?? '',
+                    style: const TextStyle(height: 1.55)),
+                ]),
+              ),
+            )),
           const SizedBox(height: 8),
           Card(
             child: Padding(
@@ -1278,9 +1300,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       ),
     );
   }
-
 }
-
 
 class AnimatedTeacherAvatar extends StatefulWidget {
   final bool speaking;
