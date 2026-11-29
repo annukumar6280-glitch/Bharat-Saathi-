@@ -194,11 +194,11 @@ Color get surfaceColor=>const Color(0xFFFFFBFF);
 Color get appBgColor=>const Color(0xFFF7F8FD);
 Color get borderColor=>const Color(0xFFD9D7F5);
 ThemeData buildAppTheme(bool dark){
- const ink=Color(0xFF25205C),primary=Color(0xFF6246EA),teal=Color(0xFF00A995),amber=Color(0xFFFFB02E),canvas=Color(0xFFF4F6FC),line=Color(0xFFE2E7F2);
+ const ink=Color(0xFF25205C),primary=Color(0xFF6246EA),teal=Color(0xFF00A995),amber=Color(0xFFFFB02E),canvas=Color(0xFFF7F8FD),line=Color(0xFFE5E9F2);
  final scheme=ColorScheme.fromSeed(seedColor:primary,brightness:Brightness.light).copyWith(primary:primary,secondary:teal,tertiary:amber,surface:const Color(0xFFFFFBFF),onSurface:ink);
  return ThemeData(
   useMaterial3:true,brightness:Brightness.light,scaffoldBackgroundColor:canvas,colorScheme:scheme,
-  appBarTheme:const AppBarTheme(backgroundColor:Color(0xFFE4E0FF),foregroundColor:ink,elevation:0,scrolledUnderElevation:0,centerTitle:false,toolbarHeight:62,titleTextStyle:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w800),iconTheme:IconThemeData(color:primary)),
+  appBarTheme:const AppBarTheme(backgroundColor:Color(0xFFF0EEFF),foregroundColor:ink,elevation:0,scrolledUnderElevation:0,centerTitle:false,toolbarHeight:62,titleTextStyle:TextStyle(color:ink,fontSize:19,fontWeight:FontWeight.w800),iconTheme:IconThemeData(color:primary)),
   cardTheme:CardThemeData(color:const Color(0xFFFFFBFF),elevation:4,shadowColor:Color(0x333D2A9A),margin:const EdgeInsets.symmetric(vertical:6),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(22),side:const BorderSide(color:line))),
   inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:const Color(0xFFF6F3FF),contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:15),hintStyle:const TextStyle(color:Color(0xFF8583A5)),border:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:line)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:line)),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:primary,width:1.8))),
   filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(backgroundColor:primary,foregroundColor:Colors.white,minimumSize:const Size(0,49),padding:const EdgeInsets.symmetric(horizontal:18,vertical:13),textStyle:const TextStyle(fontWeight:FontWeight.w800),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15)))),
