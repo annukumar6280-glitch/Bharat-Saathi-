@@ -519,14 +519,14 @@ class Dashboard extends StatelessWidget {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(
                   accountName.isNotEmpty
-                    ? (english ? 'Welcome, $accountName' : 'स्वागत है, $accountName')
-                    : (english ? 'Welcome to Bharat Saathi' : 'भारत साथी में आपका स्वागत है'),
+                    ? (english ? 'Your account: $accountName' : 'खाता: $accountName')
+                    : (english ? 'Your account' : 'आपका खाता'),
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Color(0xFF25205C), fontSize: 16, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  english ? 'Everything you need, in one place' : 'आपके रोज़ के काम, अब एक ही जगह',
+                  english ? 'Your daily business at a glance' : 'आपके रोज़ के कारोबार का साफ़ और आसान हिसाब',
                   style: const TextStyle(color: Color(0xFF69738D), fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ])),
@@ -564,7 +564,7 @@ class Dashboard extends StatelessWidget {
           GridView.count(
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12,
-            childAspectRatio: .84,
+            childAspectRatio: .98,
             children: [
               _tile('AI Teacher Academy', 'सीखें, अभ्यास करें और AI टीचर से पूछें',
                 Icons.school_rounded, const Color(0xFFEAE3FF), const Color(0xFF7660C7), () => onTools('academy')),
@@ -610,7 +610,8 @@ class Dashboard extends StatelessWidget {
             border: Border.all(color: Color.lerp(accent, Colors.white, .55)!, width: 1.1),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
+            SizedBox(
+              height: 76,
               child: Stack(clipBehavior: Clip.none, children: [
                 Positioned(right: 2, top: 0, child: Container(
                   width: 82, height: 82,
