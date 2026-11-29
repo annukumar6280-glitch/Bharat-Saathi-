@@ -34,8 +34,14 @@ Deno.serve(async (req: Request) => {
   const part = typeof body.part === "string" ? body.part.slice(0, 120) : "";
   const lesson = typeof body.lesson === "string" ? body.lesson.slice(0, 120) : "";
   const language = body.language === "English" ? "English" : "Hindi";
-  if (!question || question.length > 2000) {
-    return json({ error: "कृपया 1 से 2,000 अक्षरों के बीच अपना सवाल लिखें।" }, 400);
+  const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
+  const requestedMime = typeof body.imageMimeType === "string" ? body.imageMimeType : "image/jpeg";
+  const imageMimeType = ["image/jpeg", "image/png", "image/webp"].includes(requestedMime) ? requestedMime : "image/jpeg";
+  if ((!question && !imageBase64) || question.length > 4000) {
+    return json({ error: "कृपया सवाल लिखें या किताब के पेज की फोटो अपलोड करें।" }, 400);
+  }
+  if (imageBase64 && imageBase64.length > 6000000) {
+    return json({ error: "फोटो का आकार बड़ा है। कृपया 4 MB से छोटी फोटो अपलोड करें।" }, 413);
   }
 
   const system = [
@@ -48,11 +54,13 @@ Deno.serve(async (req: Request) => {
     "For mathematics, show the calculation steps. For English, provide a natural example and a gentle correction.",
     "For computer and digital skills, explain safe, beginner-friendly steps.",
     "For business topics, distinguish general education from legal, tax, or financial advice and avoid pretending to be a licensed professional.",
-    "Stay within the selected course and lesson unless the learner asks otherwise.",
+    "Respect the learner's actual question, even when it differs from the selected course or lesson.",
+    "If a book-page image is attached, read the visible text carefully, identify the relevant question or topic, and explain it step by step at the learner's class level. If any part is unclear, say which part is unreadable rather than guessing.",
+    "When an image contains an exercise, solve it and show the working. When it contains a lesson page, explain the main ideas and important terms.",
     "Answer in " + language + ".",
   ].join(" ");
 
-  const prompt = "Course: " + course + "\nPart: " + part + "\nLesson: " + lesson + "\nTeach only the selected part and lesson. If the learner asks about something else, gently connect the answer back to the selected lesson.\nLearner question: " + question;
+  const prompt = "Learner level: " + course + " / " + part + " / " + lesson + "\nUse this level to adapt the explanation, but answer the learner's actual question.\nLearner question: " + question;
 
   const openAiKey = Deno.env.get("OPENAI_API_KEY");
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
@@ -65,7 +73,18 @@ Deno.serve(async (req: Request) => {
         headers: { "Authorization": "Bearer " + openAiKey, "Content-Type": "application/json" },
         body: JSON.stringify({
           model: "gpt-4o-mini",
-          messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
+          messages: [
+            { role: "system", content: system },
+            {
+              role: "user",
+              content: imageBase64
+                ? [
+                    { type: "text", text: prompt },
+                    { type: "image_url", image_url: { url: "data:" + imageMimeType + ";base64," + imageBase64, detail: "high" } },
+                  ]
+                : prompt,
+            },
+          ],
           max_tokens: 1800,
           temperature: 0.35,
         }),
@@ -89,7 +108,12 @@ Deno.serve(async (req: Request) => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: system }] },
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            contents: [{
+              role: "user",
+              parts: imageBase64
+                ? [{ text: prompt }, { inlineData: { mimeType: imageMimeType, data: imageBase64 } }]
+                : [{ text: prompt }],
+            }],
             generationConfig: { maxOutputTokens: 1800, temperature: 0.35 },
           }),
         },
