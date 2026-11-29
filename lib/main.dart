@@ -649,8 +649,8 @@ class Dashboard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Container(
-                    width: 54,
-                    height: 54,
+                    width: 62,
+                    height: 62,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
@@ -681,15 +681,16 @@ class Dashboard extends StatelessWidget {
                 style: TextStyle(
                   color: navy,
                   fontWeight: FontWeight.w900,
-                  fontSize: 13,
+                  fontSize: 15,
+                  height: 1.18,
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 5),
               Text(
                 subtitle,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: muted, fontSize: 10),
+                style: const TextStyle(color: Color(0xFF626B86), fontSize: 12, fontWeight: FontWeight.w600, height: 1.25),
               ),
             ],
           ),
