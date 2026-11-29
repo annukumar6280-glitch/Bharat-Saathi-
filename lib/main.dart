@@ -471,7 +471,7 @@ final serviceTransactions=<Record>[];
    ExpenseOnlyPage(items:expensesList,onAdd:expense,onEdit:editExpense),
    ProfilePage(supabaseAvailable:widget.supabaseAvailable,onRestore:_restore,english:english,darkMode:darkMode,onDarkMode:(v){setState(()=>darkMode=v);_persist();},onLanguage:(v){setState(()=>english=v);_persist();},expensesList:expensesList,khata:khata,personalTransactions:personalTransactions)
  ];
- return Scaffold(appBar:AppBar(titleSpacing:17,backgroundColor:const Color(0xFFE4E0FF),foregroundColor:navy,title:Row(children:[Container(width:38,height:38,decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(12)),child:Icon(Icons.account_balance_wallet,color:gold)),SizedBox(width:10),Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(english?'Bharat Saathi':'भारत साथी',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(english?'Smart Khata & Expenses':'स्मार्ट खाता और खर्च',style:TextStyle(fontSize:10,color:muted))])]),actions:[IconButton(onPressed:()=>setState(()=>tab=3),icon:Icon(Icons.person_outline))]),body:SafeArea(child:loaded?Column(children:[Expanded(child:IndexedStack(index:tab,children:pages))]):Center(child:CircularProgressIndicator())),bottomNavigationBar:Column(mainAxisSize:MainAxisSize.min,children:[if(tab==1||tab==2||tab==3)const BannerAdSlot(),NavigationBar(height:68,backgroundColor:const Color(0xFF30266F),indicatorColor:const Color(0xFFFFB02E),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[NavigationDestination(icon:Icon(Icons.home_outlined),label:english?'Home':'होम'),NavigationDestination(icon:Icon(Icons.menu_book_outlined),label:english?'Khata':'खाता'),NavigationDestination(icon:Icon(Icons.payments_outlined),label:english?'Expenses':'खर्च'),NavigationDestination(icon:Icon(Icons.person_outline),label:english?'Profile':'प्रोफाइल')]) ]));
+ return Scaffold(appBar:AppBar(titleSpacing:17,backgroundColor:const Color(0xFFF8F9FF),foregroundColor:navy,title:Row(children:[Container(width:44,height:44,decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF25205C),Color(0xFF4A3A9B)]),borderRadius:BorderRadius.circular(14),boxShadow:[BoxShadow(color:navy.withValues(alpha:.16),blurRadius:10,offset:const Offset(0,3))]),child:const Icon(Icons.auto_stories_rounded,color:Color(0xFFFFB02E),size:27)),const SizedBox(width:11),Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[RichText(text:TextSpan(children:[TextSpan(text:english?'Bharat ':'भारत ',style:const TextStyle(color:Color(0xFFE97824),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5)),TextSpan(text:english?'Saathi':'साथी',style:const TextStyle(color:Color(0xFF16864B),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5))])),Text(english?'Smart Khata & Expenses':'स्मार्ट खाता और खर्च',style:const TextStyle(fontSize:11,color:Color(0xFF68708F),fontWeight:FontWeight.w600))])]),actions:[IconButton(onPressed:()=>setState(()=>tab=3),icon:Icon(Icons.person_outline,size:26))]),body:SafeArea(child:loaded?Column(children:[Expanded(child:IndexedStack(index:tab,children:pages))]):Center(child:CircularProgressIndicator())),bottomNavigationBar:Column(mainAxisSize:MainAxisSize.min,children:[if(tab==1||tab==2||tab==3)const BannerAdSlot(),NavigationBar(height:68,backgroundColor:const Color(0xFF30266F),indicatorColor:const Color(0xFFFFB02E),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[NavigationDestination(icon:Icon(Icons.home_outlined),label:english?'Home':'होम'),NavigationDestination(icon:Icon(Icons.menu_book_outlined),label:english?'Khata':'खाता'),NavigationDestination(icon:Icon(Icons.payments_outlined),label:english?'Expenses':'खर्च'),NavigationDestination(icon:Icon(Icons.person_outline),label:english?'Profile':'प्रोफाइल')]) ]));
  }
  Widget fab(String s,VoidCallback f)=>FloatingActionButton.extended(onPressed:f,backgroundColor:navy,foregroundColor:Colors.white,icon:Icon(Icons.add),label:Text(s));
 }
@@ -587,7 +587,7 @@ class Dashboard extends StatelessWidget {
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: 1.12,
+            childAspectRatio: 1.02,
             children: [
               _tile('AI Teacher Academy', 'सीखें, अभ्यास करें और AI टीचर से पूछें', Icons.school_rounded,
                   const Color(0xFFD4C5FF), () => onTools('academy')),
@@ -611,7 +611,7 @@ class Dashboard extends StatelessWidget {
             english
                 ? 'Khata Book and Bill / Item List remain available.'
                 : 'खाता बुक और बिल / सामान लिस्ट पहले की तरह उपलब्ध हैं।',
-            style: TextStyle(color: muted, fontSize: 10),
+            style: const TextStyle(color: Color(0xFF626B86), fontSize: 12, fontWeight: FontWeight.w600, height: 1.25),
           ),
         ],
       ),
@@ -657,10 +657,10 @@ class Dashboard extends StatelessWidget {
                         end: Alignment.bottomRight,
                         colors: [iconBg, Color.lerp(iconBg, Colors.white, .34)!],
                       ),
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(20),
                       boxShadow: [BoxShadow(color: accent.withValues(alpha: .14), blurRadius: 12, offset: const Offset(0, 5))],
                     ),
-                    child: Icon(icon, color: accent, size: 30),
+                    child: Icon(icon, color: accent, size: 36),
                   ),
                   Container(
                     width: 30,
