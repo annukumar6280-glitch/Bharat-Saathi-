@@ -191,7 +191,7 @@ Color get muted=>const Color(0xFF68708F);
 Color get green=>const Color(0xFF0B9F83);
 Color get red=>const Color(0xFFDC4C64);
 Color get surfaceColor=>const Color(0xFFFFFBFF);
-Color get appBgColor=>const Color(0xFFF4F6FC);
+Color get appBgColor=>const Color(0xFFF7F8FD);
 Color get borderColor=>const Color(0xFFD9D7F5);
 ThemeData buildAppTheme(bool dark){
  const ink=Color(0xFF25205C),primary=Color(0xFF6246EA),teal=Color(0xFF00A995),amber=Color(0xFFFFB02E),canvas=Color(0xFFF4F6FC),line=Color(0xFFE2E7F2);
@@ -471,7 +471,7 @@ final serviceTransactions=<Record>[];
    ExpenseOnlyPage(items:expensesList,onAdd:expense,onEdit:editExpense),
    ProfilePage(supabaseAvailable:widget.supabaseAvailable,onRestore:_restore,english:english,darkMode:darkMode,onDarkMode:(v){setState(()=>darkMode=v);_persist();},onLanguage:(v){setState(()=>english=v);_persist();},expensesList:expensesList,khata:khata,personalTransactions:personalTransactions)
  ];
- return Scaffold(appBar:AppBar(titleSpacing:17,backgroundColor:const Color(0xFFF8F9FF),foregroundColor:navy,title:Row(children:[Container(width:44,height:44,decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF25205C),Color(0xFF4A3A9B)]),borderRadius:BorderRadius.circular(14),boxShadow:[BoxShadow(color:navy.withValues(alpha:.16),blurRadius:10,offset:const Offset(0,3))]),child:const Icon(Icons.auto_stories_rounded,color:Color(0xFFFFB02E),size:27)),const SizedBox(width:11),Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[RichText(text:TextSpan(children:[TextSpan(text:english?'Bharat ':'भारत ',style:const TextStyle(color:Color(0xFFE97824),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5)),TextSpan(text:english?'Saathi':'साथी',style:const TextStyle(color:Color(0xFF16864B),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5))])),Text(english?'Smart Khata & Expenses':'स्मार्ट खाता और खर्च',style:const TextStyle(fontSize:11,color:Color(0xFF68708F),fontWeight:FontWeight.w600))])]),actions:[IconButton(onPressed:()=>setState(()=>tab=3),icon:Icon(Icons.person_outline,size:26))]),body:SafeArea(child:loaded?Column(children:[Expanded(child:IndexedStack(index:tab,children:pages))]):Center(child:CircularProgressIndicator())),bottomNavigationBar:Column(mainAxisSize:MainAxisSize.min,children:[if(tab==1||tab==2||tab==3)const BannerAdSlot(),NavigationBar(height:68,backgroundColor:const Color(0xFF30266F),indicatorColor:const Color(0xFFFFB02E),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[NavigationDestination(icon:Icon(Icons.home_outlined),label:english?'Home':'होम'),NavigationDestination(icon:Icon(Icons.menu_book_outlined),label:english?'Khata':'खाता'),NavigationDestination(icon:Icon(Icons.payments_outlined),label:english?'Expenses':'खर्च'),NavigationDestination(icon:Icon(Icons.person_outline),label:english?'Profile':'प्रोफाइल')]) ]));
+ return Scaffold(appBar:AppBar(titleSpacing:17,backgroundColor:const Color(0xFFF9FAFF),foregroundColor:navy,title:Row(children:[Container(width:48,height:48,decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF292260),Color(0xFF51429B)]),borderRadius:BorderRadius.circular(16),boxShadow:[BoxShadow(color:navy.withValues(alpha:.15),blurRadius:12,offset:const Offset(0,4))]),child:const Icon(Icons.auto_stories_rounded,color:Color(0xFFFFB02E),size:30)),const SizedBox(width:11),Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[RichText(text:TextSpan(children:[TextSpan(text:english?'Bharat ':'भारत ',style:const TextStyle(color:Color(0xFFE97824),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5)),TextSpan(text:english?'Saathi':'साथी',style:const TextStyle(color:Color(0xFF16864B),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5))])),Text(english?'Smart Khata & Expenses':'स्मार्ट खाता और खर्च',style:const TextStyle(fontSize:11,color:Color(0xFF68708F),fontWeight:FontWeight.w600))])]),actions:[IconButton(onPressed:()=>setState(()=>tab=3),icon:Icon(Icons.person_outline,size:26))]),body:SafeArea(child:loaded?Column(children:[Expanded(child:IndexedStack(index:tab,children:pages))]):Center(child:CircularProgressIndicator())),bottomNavigationBar:Column(mainAxisSize:MainAxisSize.min,children:[if(tab==1||tab==2||tab==3)const BannerAdSlot(),NavigationBar(height:68,backgroundColor:const Color(0xFF30266F),indicatorColor:const Color(0xFFFFB02E),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[NavigationDestination(icon:Icon(Icons.home_outlined),label:english?'Home':'होम'),NavigationDestination(icon:Icon(Icons.menu_book_outlined),label:english?'Khata':'खाता'),NavigationDestination(icon:Icon(Icons.payments_outlined),label:english?'Expenses':'खर्च'),NavigationDestination(icon:Icon(Icons.person_outline),label:english?'Profile':'प्रोफाइल')]) ]));
  }
  Widget fab(String s,VoidCallback f)=>FloatingActionButton.extended(onPressed:f,backgroundColor:navy,foregroundColor:Colors.white,icon:Icon(Icons.add),label:Text(s));
 }
@@ -496,204 +496,151 @@ class Dashboard extends StatelessWidget {
     return Container(
       color: appBgColor,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 26),
         children: [
           Container(
-            padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+            padding: const EdgeInsets.fromLTRB(17, 15, 17, 15),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF6554E8), Color(0xFF9A54D6), Color(0xFF12B9A5)],
-              ),
+              color: const Color(0xFFFFFFFF),
               borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFFE7EAF4)),
+              boxShadow: const [BoxShadow(color: Color(0x0D26336A), blurRadius: 16, offset: Offset(0, 5))],
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            child: Row(children: [
+              Container(
+                width: 48, height: 48,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFFFF0D7), Color(0xFFFFDCA4)]),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(Icons.waving_hand_rounded, color: Color(0xFFDA8420), size: 27),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(
                   accountName.isNotEmpty
-                      ? (english ? 'Account: $accountName' : 'खाता: $accountName')
-                      : (english ? 'Your account' : 'आपका खाता'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                    ? (english ? 'Welcome, $accountName' : 'स्वागत है, $accountName')
+                    : (english ? 'Welcome to Bharat Saathi' : 'भारत साथी में आपका स्वागत है'),
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF25205C), fontSize: 16, fontWeight: FontWeight.w900),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 4),
                 Text(
-                  english
-                      ? 'Your daily business at a glance'
-                      : 'आपके रोज़ के कारोबार का साफ़ और आसान हिसाब',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 12,
-                  ),
+                  english ? 'Everything you need, in one place' : 'आपके रोज़ के काम, अब एक ही जगह',
+                  style: const TextStyle(color: Color(0xFF69738D), fontSize: 12, fontWeight: FontWeight.w600),
                 ),
-              ],
-            ),
+              ])),
+            ]),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 17),
+          Row(children: [
+            Expanded(child: Text(english ? 'Everyday Essentials' : 'ज़रूरी सुविधाएँ',
+              style: const TextStyle(color: Color(0xFF25205C), fontSize: 20, fontWeight: FontWeight.w900))),
+            Text(english ? '2 tools' : '2 सुविधाएँ',
+              style: const TextStyle(color: Color(0xFF737C95), fontSize: 12, fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 11),
           GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.10,
+            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12,
+            childAspectRatio: .91,
             children: [
-              _tile(
-                english ? 'Khata Book' : 'खाता बुक',
+              _tile(english ? 'Khata Book' : 'खाता बुक',
                 english ? 'Shop and personal ledger' : 'दुकान और पर्सनल हिसाब',
-                Icons.menu_book_rounded,
-                const Color(0xFFE3ECFF),
-                onKhata,
-              ),
-              _tile(
-                english ? 'Bill / Item List' : 'बिल / सामान लिस्ट',
+                Icons.menu_book_rounded, const Color(0xFFE6EEFF), const Color(0xFF5473B9), onKhata),
+              _tile(english ? 'Bill / Item List' : 'बिल / सामान लिस्ट',
                 english ? 'Create bill or shopping list' : 'बिल या सामान की पर्ची बनाएँ',
-                Icons.receipt_long_rounded,
-                const Color(0xFFFFE9D8),
-                onDocument,
-              ),
+                Icons.receipt_long_rounded, const Color(0xFFFFEBDD), const Color(0xFFD58B45), onDocument),
             ],
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  english ? 'Smart Tools & Features' : 'स्मार्ट टूल और सुविधाएँ',
-                  style: TextStyle(
-                    color: navy,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              Text(
-                english ? '6 useful features' : '6 उपयोगी सुविधाएँ',
-                style: const TextStyle(color: Color(0xFF68708F), fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 22),
+          Row(children: [
+            Expanded(child: Text(english ? 'Smart Tools & Features' : 'स्मार्ट टूल और सुविधाएँ',
+              style: const TextStyle(color: Color(0xFF25205C), fontSize: 20, fontWeight: FontWeight.w900))),
+            Text(english ? '6 useful features' : '6 उपयोगी सुविधाएँ',
+              style: const TextStyle(color: Color(0xFF737C95), fontSize: 12, fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 11),
           GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: .94,
+            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12,
+            childAspectRatio: .84,
             children: [
-              _tile('AI Teacher Academy', 'सीखें, अभ्यास करें और AI टीचर से पूछें', Icons.school_rounded,
-                  const Color(0xFFD4C5FF), () => onTools('academy')),
-              _tile('AI Poster Maker & Video Maker', 'AI से पोस्टर, फोटो और वीडियो बनाएँ', Icons.movie_creation_rounded,
-                  const Color(0xFFFFC6E7), () => onTools('poster')),
-              _tile('QR Code Maker', 'QR बनाएँ और स्कैन करें', Icons.qr_code_2,
-                  const Color(0xFFB8E7FF), () => onTools('qr')),
+              _tile('AI Teacher Academy', 'सीखें, अभ्यास करें और AI टीचर से पूछें',
+                Icons.school_rounded, const Color(0xFFEAE3FF), const Color(0xFF7660C7), () => onTools('academy')),
+              _tile('AI Poster Maker & Video Maker', 'AI से पोस्टर, फोटो और वीडियो बनाएँ',
+                Icons.movie_creation_rounded, const Color(0xFFFFE4F1), const Color(0xFFC45D98), () => onTools('poster')),
+              _tile('QR Code Maker', 'QR बनाएँ और स्कैन करें',
+                Icons.qr_code_2_rounded, const Color(0xFFE0F3FF), const Color(0xFF3889B7), () => onTools('qr')),
               _tile('Reminders & Notes', 'काम और भुगतान याद रखें',
-                  Icons.notifications_active_rounded, const Color(0xFFB9F1D8),
-                  () => onTools('reminders')),
+                Icons.notifications_active_rounded, const Color(0xFFE0F7EC), const Color(0xFF3C9A75), () => onTools('reminders')),
               _tile('Smart Calculator', 'GST, छूट और मुनाफा',
-                  Icons.calculate_rounded, const Color(0xFFFFD89A),
-                  () => onTools('calculator')),
+                Icons.calculate_rounded, const Color(0xFFFFF0D6), const Color(0xFFC28B32), () => onTools('calculator')),
               _tile('Family & Friends Live Location', 'फैमिली की लाइव लोकेशन',
-                  Icons.location_on_rounded, const Color(0xFFFFC4B8),
-                  () => onTools('location')),
+                Icons.location_on_rounded, const Color(0xFFFFE5E0), const Color(0xFFC86D62), () => onTools('location')),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            english
-                ? 'Khata Book and Bill / Item List remain available.'
-                : 'खाता बुक और बिल / सामान लिस्ट पहले की तरह उपलब्ध हैं।',
-            style: const TextStyle(color: Color(0xFF626B86), fontSize: 12, fontWeight: FontWeight.w600, height: 1.25),
-          ),
+          const SizedBox(height: 13),
+          Center(child: Text(
+            english ? 'Simple tools for your everyday life' : 'आपकी रोज़मर्रा की ज़िंदगी के लिए आसान सुविधाएँ',
+            style: const TextStyle(color: Color(0xFF7A839A), fontSize: 11, fontWeight: FontWeight.w600),
+          )),
         ],
       ),
     );
   }
 
-  Widget _tile(
-    String title,
-    String subtitle,
-    IconData icon,
-    Color iconBg,
-    VoidCallback tap,
-  ) {
-    final accent = Color.lerp(iconBg, const Color(0xFF354F9D), .52)!;
+  Widget _tile(String title, String subtitle, IconData icon, Color tint, Color accent, VoidCallback tap) {
     return Material(
-      color: surfaceColor,
-      elevation: 2.5,
-      shadowColor: const Color(0x24526FC4),
-      borderRadius: BorderRadius.circular(21),
+      color: Colors.white,
+      elevation: 2,
+      shadowColor: const Color(0x182A3768),
+      borderRadius: BorderRadius.circular(23),
       child: InkWell(
         onTap: tap,
-        borderRadius: BorderRadius.circular(21),
+        borderRadius: BorderRadius.circular(23),
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(21),
-            gradient: LinearGradient(begin: Alignment.topLeft,end: Alignment.bottomRight,colors: darkModeEnabled ? [const Color(0xFF29205E),const Color(0xFF173E58)] : [Color.lerp(iconBg,Colors.white,.12)!,Color.lerp(iconBg,Colors.white,.48)!]),
-            border: Border.all(color: darkModeEnabled ? borderColor : Color.lerp(iconBg,accent,.35)!),
-            boxShadow: [BoxShadow(color: darkModeEnabled ? Colors.black.withValues(alpha:.16) : accent.withValues(alpha:.07),blurRadius:12,offset:const Offset(0,5))],
+            borderRadius: BorderRadius.circular(23),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [tint, Color.lerp(tint, Colors.white, .55)!],
+            ),
+            border: Border.all(color: Color.lerp(accent, Colors.white, .55)!, width: 1.1),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    width: 62,
-                    height: 62,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [iconBg, Color.lerp(iconBg, Colors.white, .34)!],
-                      ),
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [BoxShadow(color: accent.withValues(alpha: .14), blurRadius: 12, offset: const Offset(0, 5))],
-                    ),
-                    child: Icon(icon, color: accent, size: 36),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Stack(clipBehavior: Clip.none, children: [
+                Positioned(right: 2, top: 0, child: Container(
+                  width: 82, height: 82,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .30), shape: BoxShape.circle),
+                )),
+                Positioned(left: 1, top: 8, child: Container(
+                  width: 69, height: 69,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                      colors: [Colors.white.withValues(alpha: .78), tint]),
+                    borderRadius: BorderRadius.circular(23),
+                    boxShadow: [BoxShadow(color: accent.withValues(alpha: .14), blurRadius: 15, offset: const Offset(0, 6))],
                   ),
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: .10),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.arrow_outward_rounded, color: accent, size: 16),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: navy,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
-                  height: 1.18,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFF626B86), fontSize: 12, fontWeight: FontWeight.w600, height: 1.25),
-              ),
-            ],
-          ),
+                  child: Icon(icon, color: accent, size: 39),
+                )),
+                Positioned(right: 3, bottom: 4, child: Container(
+                  width: 34, height: 34,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .58), shape: BoxShape.circle),
+                  child: Icon(Icons.auto_awesome_rounded, color: accent.withValues(alpha: .8), size: 18),
+                )),
+                Positioned(right: 0, top: 0, child: Icon(Icons.arrow_outward_rounded, color: accent.withValues(alpha: .55), size: 19)),
+              ]),
+            ),
+            const SizedBox(height: 7),
+            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF25205C), fontSize: 16, fontWeight: FontWeight.w900, height: 1.17)),
+            const SizedBox(height: 6),
+            Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF5E6883), fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.25)),
+          ]),
         ),
       ),
     );
