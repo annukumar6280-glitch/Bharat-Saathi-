@@ -157,7 +157,7 @@ jobs:
           prefix, suffix = content[:app_start], content[app_start:]
           for permission_name in ["android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.VIBRATE"]:
               if permission_name not in content:
-                  prefix += f'    <uses-permission android:name="{permission_name}" />\\n'
+                  prefix += f'    <uses-permission android:name="{permission_name}" />\n'
           content = prefix + suffix
           receiver = """        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
                   <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
@@ -227,8 +227,10 @@ jobs:
         run: flutter test
       - name: Build debug APK
         run: flutter build apk --debug
-      - name: Upload debug APK
+      - name: Upload fresh debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: bharat-saathi-debug-apk
+          name: bharat-saathi-android-fresh-build
           path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
