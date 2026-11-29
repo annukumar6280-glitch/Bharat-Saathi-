@@ -1,3 +1,5 @@
+// ignore_for_file: unused_element
+
 import 'dart:convert';
 import 'ai_teacher_curriculum.dart';
 import 'dart:async';
@@ -88,7 +90,6 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   String _topic = 'English Skills';
   String _part = 'Level 1 • English Foundations';
   String _lesson = 'Alphabet and pronunciation';
-  String _provider = '';
 
 
   // Course -> Part -> Lesson curriculum. Keep each level selectable so learners
