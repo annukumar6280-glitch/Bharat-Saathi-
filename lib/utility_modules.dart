@@ -117,7 +117,7 @@ class _PosterToolState extends State<_PosterTool>{
   if(generationType=='video'){
    final confirm=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
     title:const Text('AI वीडियो जनरेशन'),
-    content:const Text('5 सेकंड के वीडियो पर 50 Bharat Saathi कॉइन खर्च होंगे। Fal AI की अलग लागत लगभग \$0.35 प्रति 5 सेकंड है और आपके Fal खाते से कटेगी; दर बदल सकती है। क्या आप आगे बढ़ना चाहते हैं?'),
+    content:Text('$videoDuration सेकंड के वीडियो पर ₹${videoDuration==5?'50':'100'} खर्च होंगे। राशि वॉलेट से रिज़र्व होगी और वीडियो असफल होने पर वापस की जाएगी। क्या आप आगे बढ़ना चाहते हैं?'),
     actions:[
      TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('रद्द करें')),
      FilledButton(onPressed:()=>Navigator.pop(context,true),child:Text('₹${videoDuration==5?'50':'100'} के साथ बनाएँ')),
