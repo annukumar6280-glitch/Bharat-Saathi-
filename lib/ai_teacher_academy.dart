@@ -84,6 +84,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   bool _micPointerHeld = false;
   int _voiceUsedSeconds = 0;
   int _voiceDailyLimitSeconds = 300;
+  String _voicePlanTier = 'free';
   String? _voiceMessage;
   final Set<String> _completedQuizzes = {};
   bool _asking = false;
@@ -878,7 +879,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       final row = result.first as Map;
       final used = (row['used_seconds'] as num?)?.toInt() ?? 0;
       await prefs.setInt(_voiceUsageKey, used.clamp(0, 1200));
-      if (mounted) setState(() { _voiceUsedSeconds = used.clamp(0, 1200); _voiceDailyLimitSeconds = ((row['daily_limit_seconds'] as num?)?.toInt() ?? 300).clamp(300, 1200); });
+      if (mounted) setState(() { _voiceUsedSeconds = used.clamp(0, 1200); _voiceDailyLimitSeconds = ((row['daily_limit_seconds'] as num?)?.toInt() ?? 300).clamp(300, 1200); _voicePlanTier = row['plan_tier']?.toString() ?? 'free'; });
       return true;
     } catch (_) {
       if (mounted) setState(() => _voiceMessage = 'वॉइस सीमा जाँचने के लिए इंटरनेट कनेक्शन जरूरी है।');
@@ -917,6 +918,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
         final row = result.first as Map;
         updated = ((row['used_seconds'] as num?)?.toInt() ?? updated).clamp(0, _voiceDailyLimitSeconds).toInt();
         _voiceDailyLimitSeconds = ((row['daily_limit_seconds'] as num?)?.toInt() ?? _voiceDailyLimitSeconds).clamp(300,1200);
+        _voicePlanTier = row['plan_tier']?.toString() ?? _voicePlanTier;
         await prefs.setInt(_voiceUsageKey, updated);
         await prefs.remove(_voicePendingKey);
         await prefs.remove(_voicePendingSessionKey);
@@ -1186,6 +1188,13 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                       icon: Icon(_listening ? Icons.mic_rounded : Icons.mic_none_rounded),
                       label: Text(_listening ? 'बोलते समय माइक दबाकर रखें • छोड़ते ही रुकेगा' : 'बोलने के लिए माइक दबाकर रखें'),
                     ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'आज का वॉइस प्लान: ${_voicePlanTier.toUpperCase()} • शेष ${_voiceRemaining ~/ 60} मिनट ${_voiceRemaining % 60} सेकंड',
+                    style: const TextStyle(color: Color(0xFF43516E), fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ),
                 if (_voiceMessage != null)
