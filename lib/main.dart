@@ -1437,7 +1437,7 @@ class _CoinWalletPageState extends State<CoinWalletPage>{
     const SizedBox(height:10),Row(children:[Expanded(child:SelectableText(referralCode.isEmpty?'रेफरल कोड लोड नहीं हुआ':referralCode,style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:18))),IconButton(onPressed:referralCode.isEmpty?null:()=>Clipboard.setData(ClipboardData(text:referralCode)),icon:const Icon(Icons.copy))]),
     if(!referralApplied)...[
      TextField(controller:referralController,decoration:const InputDecoration(labelText:'किसी का रेफरल कोड डालें',border:OutlineInputBorder())),
-     const SizedBox(height:8),FilledButton(onPressed:working?_applyReferral:null,child:const Text('रेफरल कोड लागू करें')),
+     const SizedBox(height:8),FilledButton(onPressed:working?null:_applyReferral,child:const Text('रेफरल कोड लागू करें')),
     ]else const Text('आपका रेफरल कोड पहले ही लागू हो चुका है।',style:TextStyle(color:green,fontWeight:FontWeight.w700)),
    ])),
    const SizedBox(height:14),Text('वॉलेट हिस्ट्री',style:TextStyle(color:navy,fontSize:17,fontWeight:FontWeight.w900)),
