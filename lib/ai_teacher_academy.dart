@@ -1381,7 +1381,7 @@ class _TeacherFacePainter extends CustomPainter {
       ..lineTo(cx + 54, 280)
       ..lineTo(cx - 54, 280)
       ..close();
-    canvas.drawPath(shirt, _gradient(const Rect.fromLTWH(70, 135, 66, 70), const [Color(0xFFF8FAFF), Color(0xFFD6E0FF), Color(0xFF9EAFE8)]));
+    canvas.drawPath(shirt, _gradient(Rect.fromLTWH(cx - 58, 140, 116, 140), const [Color(0xFFF8FAFF), Color(0xFFD6E0FF), Color(0xFF9EAFE8)]));
 
     // Neck with a cast shadow.
     final neck = Rect.fromCenter(center: Offset(cx, 139), width: 38, height: 48);
