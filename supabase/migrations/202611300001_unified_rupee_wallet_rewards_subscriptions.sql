@@ -33,6 +33,26 @@ create table if not exists public.reward_coin_ledger (
 create index if not exists reward_coin_ledger_user_created_idx
   on public.reward_coin_ledger(user_id, created_at desc);
 
+create table if not exists public.wallet_payment_orders (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  provider text not null check (provider in ('google_play','razorpay','cashfree','upi')),
+  provider_order_id text not null unique,
+  amount_paise bigint not null check (amount_paise > 0),
+  status text not null default 'pending' check (status in ('pending','verified','failed','refunded')),
+  verified_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists wallet_payment_orders_user_created_idx
+  on public.wallet_payment_orders(user_id,created_at desc);
+alter table public.wallet_payment_orders enable row level security;
+drop policy if exists "Users read own wallet payment orders" on public.wallet_payment_orders;
+create policy "Users read own wallet payment orders" on public.wallet_payment_orders
+  for select to authenticated using ((select auth.uid())=user_id);
+revoke all on public.wallet_payment_orders from anon,authenticated;
+grant select on public.wallet_payment_orders to authenticated;
+grant all on public.wallet_payment_orders to service_role;
+
 create table if not exists public.ai_wallet_generation_charges (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -162,6 +182,38 @@ end;
 $$;
 revoke all on function public.apply_bharat_saathi_referral_code(text) from public, anon;
 grant execute on function public.apply_bharat_saathi_referral_code(text) to authenticated;
+
+create or replace function public.credit_wallet_after_verified_payment(
+  p_user_id uuid, p_provider text, p_provider_order_id text, p_amount_paise bigint
+) returns bigint language plpgsql security definer set search_path = ''
+as $
+declare v_balance bigint;
+begin
+  if coalesce(current_setting('request.jwt.claims',true)::jsonb->>'role','') <> 'service_role' then
+    raise exception 'Service role required';
+  end if;
+  if p_provider not in ('google_play','razorpay','cashfree','upi')
+    or p_provider_order_id is null or length(p_provider_order_id)<8
+    or p_amount_paise is null or p_amount_paise<100 then
+    raise exception 'Invalid verified payment details';
+  end if;
+  insert into public.commerce_wallets(user_id) values(p_user_id) on conflict(user_id) do nothing;
+  insert into public.wallet_payment_orders(user_id,provider,provider_order_id,amount_paise,status,verified_at)
+    values(p_user_id,p_provider,p_provider_order_id,p_amount_paise,'verified',now())
+    on conflict(provider_order_id) do nothing;
+  if not found then
+    select wallet_balance_paise into v_balance from public.commerce_wallets where user_id=p_user_id;
+    return v_balance;
+  end if;
+  update public.commerce_wallets set wallet_balance_paise=wallet_balance_paise+p_amount_paise,updated_at=now()
+    where user_id=p_user_id returning wallet_balance_paise into v_balance;
+  insert into public.commerce_wallet_ledger(user_id,entry_type,direction,amount_paise,reference_id,description)
+    values(p_user_id,'topup','credit',p_amount_paise,p_provider_order_id,'Verified wallet top-up via '||p_provider);
+  return v_balance;
+end;
+$;
+revoke all on function public.credit_wallet_after_verified_payment(uuid,text,text,bigint) from public,anon,authenticated;
+grant execute on function public.credit_wallet_after_verified_payment(uuid,text,text,bigint) to service_role;
 
 create or replace function public.consume_bharat_saathi_wallet_credit(
   p_user_id uuid, p_generation_type text, p_video_duration integer default 5
