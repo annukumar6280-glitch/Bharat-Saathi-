@@ -1410,7 +1410,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                   items: List.generate(_notebookEntries.length, (index) =>
                     DropdownMenuItem<int>(
                       value: index + 1,
-                      child: Text('नोट \${index + 1}\${_notebookEntries[index]['isPinned'] == true ? ' • सेव' : ''}'),
+                      child: Text('नोट ' + (index + 1).toString() + (_notebookEntries[index]['isPinned'] == true ? ' • सेव' : '')),
                     )),
                   onChanged: (value) {
                     if (value != null) setState(() => _selectedNotebookIndex = value - 1);
@@ -1436,7 +1436,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                 padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Expanded(child: Text('नोट \${_selectedNotebookIndex + 1} / \${_notebookEntries.length}',
+                    Expanded(child: Text('नोट ' + (_selectedNotebookIndex + 1).toString() + ' / ' + _notebookEntries.length.toString(),
                       style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.indigo))),
                     if (_notebookEntries[_selectedNotebookIndex]['isPinned'] == true)
                       const Chip(avatar: Icon(Icons.bookmark, size: 16), label: Text('सेव किया हुआ')),
