@@ -378,7 +378,8 @@ end $$;
 alter table public.ai_teacher_voice_usage add constraint ai_teacher_voice_usage_seconds_limit check (used_seconds>=0 and used_seconds<=1200);
 alter table public.ai_teacher_voice_sessions add constraint ai_teacher_voice_sessions_seconds_limit check (seconds>0 and seconds<=1200);
 
-create or replace function public.get_ai_teacher_voice_usage()
+drop function if exists public.get_ai_teacher_voice_usage();
+create function public.get_ai_teacher_voice_usage()
 returns table(used_seconds integer, remaining_seconds integer, daily_limit_seconds integer, plan_tier text, plan_price_paise integer)
 language sql stable security definer set search_path = ''
 as $$
@@ -399,7 +400,8 @@ as $$
   from usage cross join limits;
 $$;
 
-create or replace function public.consume_ai_teacher_voice_seconds(p_seconds integer,p_session_id text)
+drop function if exists public.consume_ai_teacher_voice_seconds(integer,text);
+create function public.consume_ai_teacher_voice_seconds(p_seconds integer,p_session_id text)
 returns table(accepted boolean,used_seconds integer,remaining_seconds integer,daily_limit_seconds integer)
 language plpgsql security definer set search_path = ''
 as $$
