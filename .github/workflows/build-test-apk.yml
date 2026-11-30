@@ -1,4 +1,4 @@
-name: Bharat Saathi Android Validation
+name: Bharat Saathi Android APK Build and Validation
 on:
   push:
     branches:
