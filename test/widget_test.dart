@@ -280,7 +280,7 @@ void main() {
     await flushStorage(tester);
     expect(find.text('दोस्त'), findsOneWidget);
 
-    await tester.tap(find.text('हिसाब'));
+    await tester.tap(find.text('दोस्त'));
 
     await tester.pumpAndSettle();
     await tester.tap(find.text('उधार जोड़ें'));
