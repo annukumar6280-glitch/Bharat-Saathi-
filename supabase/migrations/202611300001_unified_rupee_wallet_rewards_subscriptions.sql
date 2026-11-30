@@ -284,18 +284,19 @@ revoke all on function public.refund_bharat_saathi_wallet_credit(uuid) from publ
 grant execute on function public.refund_bharat_saathi_wallet_credit(uuid) to service_role;
 
 create or replace function public.refund_ai_video_job(p_request_id text, p_user_id uuid)
-returns void language plpgsql security definer set search_path = ''
+returns boolean language plpgsql security definer set search_path = ''
 as $$
 declare v_job public.ai_video_jobs%rowtype;
 begin
   if coalesce(current_setting('request.jwt.claims',true)::jsonb->>'role','') <> 'service_role' then raise exception 'Service role required'; end if;
   select * into v_job from public.ai_video_jobs where request_id=p_request_id and user_id=p_user_id for update;
-  if not found or v_job.refunded_at is not null then return; end if;
+  if not found or v_job.refunded_at is not null then return false; end if;
   if v_job.wallet_charge_id is not null then
     perform public.refund_bharat_saathi_wallet_credit(v_job.wallet_charge_id);
   end if;
   update public.ai_video_jobs set status='FAILED',refunded_at=now()
     where request_id=p_request_id and user_id=p_user_id;
+  return true;
 end;
 $$;
 revoke all on function public.refund_ai_video_job(text,uuid) from public, anon, authenticated;
