@@ -184,6 +184,7 @@ void main() {
   testWidgets('Notes can be saved and edited in Reminders & Notes', (tester) async {
     await pumpDashboardPhone(tester);
     await tester.ensureVisible(find.text('Reminders & Notes'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reminders & Notes'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('नोट्स'));
