@@ -259,19 +259,30 @@ jobs:
         run: flutter test
       - name: Install Android NDK with retry
         run: |
-          set -euo pipefail
+          set -eu
           NDK_VERSION="28.2.13676358"
           SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           NDK_DIR="$ANDROID_SDK_ROOT/ndk/$NDK_VERSION"
+
+          # sdkmanager can finish installation and close stdin before the
+          # 'yes' process exits. Do not use pipefail here: yes may receive
+          # SIGPIPE (141) even though sdkmanager successfully unpacked NDK.
           for attempt in 1 2 3; do
             echo "Installing Android NDK $NDK_VERSION (attempt $attempt/3)"
-            rm -rf "$NDK_DIR"
-            if yes | "$SDKMANAGER" --install "ndk;$NDK_VERSION"; then
-              test -f "$NDK_DIR/source.properties" && exit 0
+            if [ -f "$NDK_DIR/source.properties" ]; then
+              echo "Android NDK already installed and verified"
+              exit 0
             fi
+            yes | "$SDKMANAGER" --install "ndk;$NDK_VERSION" || true
+            if [ -f "$NDK_DIR/source.properties" ]; then
+              echo "Android NDK installation verified"
+              exit 0
+            fi
+            echo "NDK not verified yet; retrying after cleanup"
+            rm -rf "$NDK_DIR"
             sleep 10
           done
-          echo "NDK installation failed after three attempts"
+          echo "NDK installation failed: source.properties is missing after three attempts"
           exit 1
       - name: Build debug APK
         run: flutter build apk --debug
