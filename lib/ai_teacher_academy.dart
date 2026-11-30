@@ -82,6 +82,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   bool _speechInitialized = false, _listening = false, _speaking = false;
   bool _voiceConversationMode = false;
   int _voiceUsedSeconds = 0;
+  int _voiceDailyLimitSeconds = 300;
   String? _voiceMessage;
   final Set<String> _completedQuizzes = {};
   bool _asking = false;
@@ -508,7 +509,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     return 'bs_ai_teacher_voice_' + userId + '_' + day;
   }
 
-  int get _voiceRemaining => (300 - _voiceUsedSeconds).clamp(0, 300);
+  int get _voiceRemaining => (_voiceDailyLimitSeconds - _voiceUsedSeconds).clamp(0, _voiceDailyLimitSeconds);
 
   String get _progressKey {
     final userId = _accountId;
@@ -864,7 +865,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
         await prefs.setString(_voicePendingSessionKey, sessionId);
         await Supabase.instance.client.rpc(
           'consume_ai_teacher_voice_seconds',
-          params: {'p_seconds': pending.clamp(1, 300), 'p_session_id': sessionId},
+          params: {'p_seconds': pending.clamp(1, 1200), 'p_session_id': sessionId},
         );
         await prefs.remove(_voicePendingKey);
         await prefs.remove(_voicePendingSessionKey);
@@ -875,7 +876,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       }
       final row = result.first as Map;
       final used = (row['used_seconds'] as num?)?.toInt() ?? 0;
-      await prefs.setInt(_voiceUsageKey, used.clamp(0, 300));
+      await prefs.setInt(_voiceUsageKey, used.clamp(0, 1200));
       if (mounted) setState(() => _voiceUsedSeconds = used.clamp(0, 300));
       return true;
     } catch (_) {
@@ -887,7 +888,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   Future<void> _loadVoiceUsage() async {
     final prefs = await SharedPreferences.getInstance();
     final used = prefs.getInt(_voiceUsageKey) ?? 0;
-    if (mounted) setState(() => _voiceUsedSeconds = used.clamp(0, 300));
+    if (mounted) setState(() => _voiceUsedSeconds = used.clamp(0, 1200));
     await _refreshVoiceUsageFromServer();
   }
 
@@ -896,11 +897,11 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     _voiceStopwatch.stop();
     final elapsed = _voiceStopwatch.elapsed.inSeconds;
     _voiceStopwatch.reset();
-    var updated = (_voiceUsedSeconds + elapsed).clamp(0, 300).toInt();
+    var updated = (_voiceUsedSeconds + elapsed).clamp(0, _voiceDailyLimitSeconds).toInt();
     final prefs = await SharedPreferences.getInstance();
     if (elapsed > 0) {
       final pending = prefs.getInt(_voicePendingKey) ?? 0;
-      final pendingSeconds = (pending + elapsed).clamp(1, 300).toInt();
+      final pendingSeconds = (pending + elapsed).clamp(1, 1200).toInt();
       final sessionId = '${Supabase.instance.client.auth.currentUser?.id ?? 'user'}_${DateTime.now().microsecondsSinceEpoch}';
       await prefs.setInt(_voicePendingKey, pendingSeconds);
       await prefs.setString(_voicePendingSessionKey, sessionId);
@@ -913,12 +914,13 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
           throw Exception('Invalid voice quota response');
         }
         final row = result.first as Map;
-        updated = ((row['used_seconds'] as num?)?.toInt() ?? updated).clamp(0, 300).toInt();
+        updated = ((row['used_seconds'] as num?)?.toInt() ?? updated).clamp(0, _voiceDailyLimitSeconds).toInt();
+        _voiceDailyLimitSeconds = ((row['daily_limit_seconds'] as num?)?.toInt() ?? _voiceDailyLimitSeconds).clamp(300,1200);
         await prefs.setInt(_voiceUsageKey, updated);
         await prefs.remove(_voicePendingKey);
         await prefs.remove(_voicePendingSessionKey);
       } catch (_) {
-        updated = 300;
+        updated = _voiceDailyLimitSeconds;
         if (mounted) setState(() => _voiceMessage = 'वॉइस उपयोग सर्वर से सिंक नहीं हुआ। इंटरनेट जुड़ने पर दोबारा जाँचें।');
       }
     }
@@ -931,7 +933,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     if (!mounted) return;
     final remaining = _voiceRemaining;
     if (remaining <= 0) {
-      setState(() => _voiceMessage = 'आज की 5 मिनट की वॉइस सीमा पूरी हो गई है।');
+      setState(() => _voiceMessage = 'आज की आपकी दैनिक वॉइस सीमा पूरी हो गई है।');
       return;
     }
     final microphone = await Permission.microphone.request();
@@ -1014,21 +1016,14 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
         if (mounted) setState(() => _voiceMessage = 'आज की 5 मिनट की वॉइस सीमा पूरी हो गई है।');
         return;
       }
-      final allowedSeconds = _voiceRemaining;
       await _tts.setLanguage(widget.english ? 'en-IN' : 'hi-IN');
       if (!mounted) return;
       await _tts.setSpeechRate(0.45);
       if (!mounted) return;
       setState(() => _speaking = true);
-      _voiceStopwatch.start();
-      _voiceTimer?.cancel();
-      _voiceTimer = Timer(Duration(seconds: allowedSeconds), _stopSpeech);
       await _tts.speak(answer);
-      _voiceTimer?.cancel();
-      _voiceTimer = null;
-      await _finishVoiceSession();
+      if (mounted) setState(() => _speaking = false);
     } catch (_) {
-      await _finishVoiceSession();
       if (mounted) setState(() { _speaking = false; _voiceMessage = 'इस फोन में चुनी गई भाषा की आवाज़ उपलब्ध नहीं है।'; });
     }
   }
@@ -1037,7 +1032,6 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     _voiceTimer?.cancel();
     _voiceTimer = null;
     await _tts.stop();
-    await _finishVoiceSession();
     if (mounted) setState(() => _speaking = false);
   }
 
