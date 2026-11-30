@@ -277,6 +277,7 @@ class Record {
   )..createdAt = timestamp;
  }
 }
+class KhataCustomer{final String id;String name,phone;KhataCustomer({required this.id,required this.name,this.phone=''});Map<String,dynamic> toJson()=>{'id':id,'name':name,'phone':phone};factory KhataCustomer.fromJson(Map<String,dynamic> j)=>KhataCustomer(id:(j['id']??'').toString(),name:(j['name']??'').toString(),phone:(j['phone']??'').toString());}
 class RetailerHome extends StatefulWidget{final bool supabaseAvailable,testModeSkipRestore;const RetailerHome({super.key,this.supabaseAvailable=false,this.testModeSkipRestore=false});@override State<RetailerHome> createState()=>_RetailerHomeState();}
 class _RetailerHomeState extends State<RetailerHome> with WidgetsBindingObserver{
  Timer? _autoSyncDebounce;
@@ -290,6 +291,8 @@ class _RetailerHomeState extends State<RetailerHome> with WidgetsBindingObserver
  final personalTransactions=<Record>[];
  final personalKhata=<Record>[];
  final khata=<Record>[];
+ final shopCustomers=<KhataCustomer>[];
+ final personalCustomers=<KhataCustomer>[];
 final serviceTransactions=<Record>[];
  @override void initState(){super.initState();_localUserId=widget.supabaseAvailable?(Supabase.instance.client.auth.currentUser?.id??'local'):'local';WidgetsBinding.instance.addObserver(this);homeTabRequest.addListener(_returnToHomeTab);_autoSyncRetry=Timer.periodic(const Duration(seconds:60),(_)=>_syncCloudNow());if(widget.testModeSkipRestore){loaded=true;}else{_restore();}}
   void _returnToHomeTab(){if(mounted&&tab!=0)setState(()=>tab=0);}
@@ -340,7 +343,7 @@ final serviceTransactions=<Record>[];
  Future<void> _restore({bool syncCloud=true})async{
   if(mounted)setState(()=>loaded=false);
   cash=0;expenses=0;personalBudget=0;personalBudgetName='व्यक्तिगत खर्च सीमा';
-  expensesList.clear();khata.clear();personalKhata.clear();personalTransactions.clear();serviceTransactions.clear();
+  expensesList.clear();khata.clear();personalKhata.clear();shopCustomers.clear();personalCustomers.clear();personalTransactions.clear();serviceTransactions.clear();
   var shouldSanitizeSnapshot=false;
   try{
    final userId=_localUserId;
@@ -383,7 +386,7 @@ final serviceTransactions=<Record>[];
    }
    var raw=await LocalStore.read(userId).timeout(const Duration(seconds:2));
    if(syncCloud)raw=await _reconcileCloudSnapshot(raw);
-   if(raw!=null){final d=jsonDecode(raw) as Map<String,dynamic>;cash=(d['cash'] as num?)?.toDouble()??0;expenses=(d['expenses'] as num?)?.toDouble()??0;personalBudget=(d['personalBudget'] as num?)?.toDouble()??0;personalBudgetName=(d['personalBudgetName'] as String?)??'व्यक्तिगत खर्च सीमा';english=(d['language'] as String?)=='en';darkMode=false;personalKhata.addAll((d['personalKhata'] as List? ?? []).map((e)=>Record.fromJson(Map<String,dynamic>.from(e as Map))));expensesList.addAll((d['expensesList'] as List? ?? []).map((e)=>Record.fromJson(Map<String,dynamic>.from(e as Map))));khata.addAll((d['khata'] as List? ?? []).map((e)=>Record.fromJson(Map<String,dynamic>.from(e as Map))));personalTransactions.addAll((d['personalTransactions'] as List? ?? []).map((e)=>Record.fromJson(Map<String,dynamic>.from(e as Map))));serviceTransactions.addAll((d['serviceTransactions'] as List? ?? []).map((e)=>Record.fromJson(Map<String,dynamic>.from(e as Map))));shouldSanitizeSnapshot=true;}
+   if(raw!=null){final d=jsonDecode(raw) as Map<String,dynamic>;cash=(d['cash'] as num?)?.toDouble()??0;expenses=(d['expenses'] as num?)?.toDouble()??0;personalBudget=(d['personalBudget'] as num?)?.toDouble()??0;personalBudgetName=(d['personalBudgetName'] as String?)??'व्यक्तिगत खर्च सीमा';english=(d['language'] as String?)=='en';darkMode=false;personalKhata.addAll((d['personalKhata'] as List? ?? []).map((e)=>Record.fromJson(Map<String,dynamic>.from(e as Map))));shopCustomers.addAll((d['shopCustomers'] as List? ?? []).map((e)=>KhataCustomer.fromJson(Map<String,dynamic>.from(e as Map))));personalCustomers.addAll((d['personalCustomers'] as List? ?? []).map((e)=>KhataCustomer.fromJson(Map<String,dynamic>.from(e as Map))));expensesList.addAll((d['expensesList'] as List? ?? []).map((e)=>Record.fromJson(Map<String,dynamic>.from(e as Map))));khata.addAll((d['khata'] as List? ?? []).map((e)=>Record.fromJson(Map<String,dynamic>.from(e as Map))));personalTransactions.addAll((d['personalTransactions'] as List? ?? []).map((e)=>Record.fromJson(Map<String,dynamic>.from(e as Map))));serviceTransactions.addAll((d['serviceTransactions'] as List? ?? []).map((e)=>Record.fromJson(Map<String,dynamic>.from(e as Map))));for(final row in khata){if(!shopCustomers.any((c)=>c.name.trim().toLowerCase()==row.name.trim().toLowerCase()))shopCustomers.add(KhataCustomer(id:'legacy-shop-${row.name.trim().toLowerCase()}',name:row.name));}for(final row in personalKhata){if(!personalCustomers.any((c)=>c.name.trim().toLowerCase()==row.name.trim().toLowerCase()))personalCustomers.add(KhataCustomer(id:'legacy-personal-${row.name.trim().toLowerCase()}',name:row.name));}shouldSanitizeSnapshot=true;}
   }catch(error,stackTrace){
    debugPrint('Bharat Saathi restore failed: $error');
    debugPrintStack(stackTrace:stackTrace);
@@ -391,7 +394,7 @@ final serviceTransactions=<Record>[];
   if(mounted)setState(()=>loaded=true);
   if(shouldSanitizeSnapshot){await _persist();}else if(syncCloud){_scheduleCloudSync();}
  }
- Future<void> _persist()async{try{await LocalStore.write(_localUserId,jsonEncode({'cash':cash,'expenses':expenses,'personalBudget':personalBudget,'personalBudgetName':personalBudgetName,'expensesList':expensesList.map((e)=>e.toJson()).toList(),'khata':khata.map((e)=>e.toJson()).toList(),'personalTransactions':personalTransactions.map((e)=>e.toJson()).toList(),'personalKhata':personalKhata.map((e)=>e.toJson()).toList(),'language':english?'en':'hi','darkMode':darkMode,'serviceTransactions':serviceTransactions.map((e)=>e.toJson()).toList()}));_scheduleCloudSync();}catch(_){if(mounted)msg('डेटा इस डिवाइस पर डेटाबेस में सेव नहीं हो पाया');}}
+ Future<void> _persist()async{try{await LocalStore.write(_localUserId,jsonEncode({'cash':cash,'expenses':expenses,'personalBudget':personalBudget,'personalBudgetName':personalBudgetName,'expensesList':expensesList.map((e)=>e.toJson()).toList(),'khata':khata.map((e)=>e.toJson()).toList(),'personalTransactions':personalTransactions.map((e)=>e.toJson()).toList(),'personalKhata':personalKhata.map((e)=>e.toJson()).toList(),'shopCustomers':shopCustomers.map((e)=>e.toJson()).toList(),'personalCustomers':personalCustomers.map((e)=>e.toJson()).toList(),'language':english?'en':'hi','darkMode':darkMode,'serviceTransactions':serviceTransactions.map((e)=>e.toJson()).toList()}));_scheduleCloudSync();}catch(_){if(mounted)msg('डेटा इस डिवाइस पर डेटाबेस में सेव नहीं हो पाया');}}
  void msg(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),behavior:SnackBarBehavior.floating));
  Future<void> form(String title,String label,String valueLabel,void Function(String,double) save)async{
  final n=TextEditingController(),v=TextEditingController();
@@ -431,22 +434,34 @@ final serviceTransactions=<Record>[];
  Future<void> entry([bool payment=false,String? customer])=>_ledgerEntry(khata,payment:payment,personal:false,fixedPerson:customer);
  Future<void> personalLoanEntry([bool payment=false,String? customer])=>_ledgerEntry(personalKhata,payment:payment,personal:true,fixedPerson:customer);
  Future<void> addLedgerPerson(List<Record> target)async{
-  final name=TextEditingController();
-  await showDialog<void>(context:context,builder:(c)=>AlertDialog(
-   title:const Text('नया ग्राहक जोड़ें'),
-   content:TextField(controller:name,autofocus:true,decoration:const InputDecoration(labelText:'ग्राहक का नाम')),
-   actions:[
-    TextButton(onPressed:()=>Navigator.pop(c),child:const Text('रद्द करें')),
-    FilledButton(onPressed:()async{
-     final value=name.text.trim();
-     if(value.isEmpty){msg('ग्राहक का नाम लिखें');return;}
-     if(target.any((r)=>r.name.toLowerCase()==value.toLowerCase())){msg('यह नाम पहले से मौजूद है');return;}
-     setState(()=>target.add(Record(value,'खाता बनाया गया',0,Icons.person_outline)));
-     _persist();if(!mounted)return;Navigator.of(context,rootNavigator:true).pop();msg('ग्राहक जोड़ दिया गया');
-    },child:const Text('ग्राहक जोड़ें'))
-   ],
-  ));
-  WidgetsBinding.instance.addPostFrameCallback((_) {name.dispose();});
+  final name=TextEditingController(),phone=TextEditingController();final personal=identical(target,personalKhata);
+  final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(personal?'नया व्यक्ति जोड़ें':'नया ग्राहक जोड़ें'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,autofocus:true,decoration:const InputDecoration(labelText:'नाम')),const SizedBox(height:10),TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'WhatsApp मोबाइल नंबर (वैकल्पिक)'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('रद्द करें')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('सेव करें'))]));
+  if(ok!=true)return;final value=name.text.trim(),list=personal?personalCustomers:shopCustomers;if(value.isEmpty){msg('नाम दर्ज करें');return;}if(list.any((c)=>c.name.trim().toLowerCase()==value.toLowerCase())){msg('यह नाम पहले से मौजूद है');return;}
+  setState(()=>list.add(KhataCustomer(id:'${personal?'personal':'shop'}-${DateTime.now().microsecondsSinceEpoch}',name:value,phone:phone.text.trim())));await _persist();if(mounted)msg('ग्राहक प्रोफाइल सेव हो गई');
+ }
+ Future<void> editKhataCustomer(KhataCustomer customer,bool personal)async{
+  final name=TextEditingController(text:customer.name),phone=TextEditingController(text:customer.phone);
+  final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('ग्राहक की जानकारी एडिट करें'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,decoration:const InputDecoration(labelText:'नाम')),const SizedBox(height:10),TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'WhatsApp मोबाइल नंबर (वैकल्पिक)'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('रद्द करें')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('सेव करें'))]));
+  if(ok!=true)return;final newName=name.text.trim(),oldName=customer.name;if(newName.isEmpty){msg('नाम दर्ज करें');return;}final customers=personal?personalCustomers:shopCustomers;if(customers.any((c)=>c.id!=customer.id&&c.name.trim().toLowerCase()==newName.toLowerCase())){msg('यह नाम पहले से मौजूद है');return;}
+  final records=personal?personalKhata:khata;setState((){customer.name=newName;customer.phone=phone.text.trim();for(final row in records){if(row.name.trim().toLowerCase()==oldName.trim().toLowerCase())row.name=newName;}});await _persist();if(mounted)msg('ग्राहक प्रोफाइल अपडेट हो गई');
+ }
+ Future<void> deleteKhataCustomer(KhataCustomer customer,bool personal)async{
+  final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('ग्राहक प्रोफाइल हटाएँ?'),content:Text('“${customer.name}” की प्रोफाइल हटेगी। पुराने लेन-देन रिकॉर्ड सुरक्षित रहेंगे।'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('रद्द करें')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('हटाएँ'))]));
+  if(ok!=true)return;setState(()=>(personal?personalCustomers:shopCustomers).removeWhere((c)=>c.id==customer.id));await _persist();if(mounted)msg('प्रोफाइल हट गई; लेन-देन रिकॉर्ड सुरक्षित हैं');
+ }
+ Future<void> addBalanceCorrection(String name,bool personal)async{
+  final amount=TextEditingController(),reason=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('हिसाब में सुधार दर्ज करें'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'राशि (+ बढ़ाएँ / − घटाएँ)')),TextField(controller:reason,maxLines:2,decoration:const InputDecoration(labelText:'सुधार का कारण'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('रद्द करें')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('सुधार सेव करें'))]));
+  if(ok!=true)return;final value=double.tryParse(amount.text.trim()),why=reason.text.trim();if(value==null||value==0||why.isEmpty){msg('राशि और सुधार का कारण दर्ज करें');return;}final rows=personal?personalKhata:khata;final due=rows.where((r)=>r.name.trim().toLowerCase()==name.trim().toLowerCase()).fold<double>(0,(sum,r)=>sum+r.amount);if(due+value<0){msg('सुधार के बाद बकाया शून्य से कम नहीं हो सकता');return;}
+  setState(()=>rows.insert(0,Record(name,'हिसाब सुधार • कारण: $why',value,Icons.edit_note,DateTime.now())));await _persist();if(mounted)msg('सुधार अलग रिकॉर्ड के रूप में सेव हुआ');
+ }
+ Future<void> addGoodsEntry(String name)async{
+  final item=TextEditingController(),qty=TextEditingController(text:'1'),amount=TextEditingController();String unit='piece';final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('सामान की एंट्री'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:item,decoration:const InputDecoration(labelText:'सामान का नाम')),TextField(controller:qty,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'मात्रा')),DropdownButtonFormField<String>(initialValue:unit,decoration:const InputDecoration(labelText:'यूनिट'),items:const [DropdownMenuItem(value:'piece',child:Text('पीस')),DropdownMenuItem(value:'kg',child:Text('किलो')),DropdownMenuItem(value:'g',child:Text('ग्राम')),DropdownMenuItem(value:'packet',child:Text('पैकेट')),DropdownMenuItem(value:'litre',child:Text('लीटर'))],onChanged:(v){if(v!=null)unit=v;}),TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'कुल कीमत (₹)'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('रद्द करें')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('सामान जोड़ें'))]));
+  if(ok!=true)return;final q=double.tryParse(qty.text.trim()),value=double.tryParse(amount.text.trim());if(item.text.trim().isEmpty||q==null||q<=0||value==null||value<=0){msg('सामान, मात्रा और सही कीमत भरें');return;}final label={'piece':'पीस','kg':'किलो','g':'ग्राम','packet':'पैकेट','litre':'लीटर'}[unit]??unit;final detail='सामान: ${item.text.trim()} • मात्रा: ${qty.text.trim()} $label • कुल कीमत';
+  setState(()=>khata.insert(0,Record(name,detail,value,Icons.inventory_2_outlined,DateTime.now())));await _persist();if(mounted)msg('सामान और ₹${money(value)} बकाया में जोड़ा गया');
+ }
+ Future<void> sendKhataReminder(KhataCustomer customer,bool personal)async{
+  final records=personal?personalKhata:khata;final due=records.where((r)=>r.name.trim().toLowerCase()==customer.name.trim().toLowerCase()).fold<double>(0,(sum,r)=>sum+r.amount);var digits=customer.phone.replaceAll(RegExp(r'[^0-9]'),'');if(digits.startsWith('0'))digits=digits.substring(1);if(digits.length==10)digits='91$digits';if(!RegExp(r'^91[6-9][0-9]{9}$').hasMatch(digits)){msg('पहले सही WhatsApp मोबाइल नंबर जोड़ें');return;}
+  final message='नमस्ते ${customer.name}, आपके खाते में ₹${money(due)} बकाया है। कृपया हिसाब देखकर भुगतान करें।';final uri=Uri.parse('https://wa.me/$digits?text=${Uri.encodeComponent(message)}');if(!await launchUrl(uri,mode:LaunchMode.externalApplication)&&mounted)msg('WhatsApp नहीं खुल पाया');
  }
  Future<void> renameLedgerPerson(String oldName,List<Record> target)async{
   final name=TextEditingController(text:oldName);
@@ -467,7 +482,7 @@ final serviceTransactions=<Record>[];
  final accountName=metadataName is String&&metadataName.trim().isNotEmpty?metadataName.trim():(currentUser?.email?.split('@').first??'').trim();
  final pages=<Widget>[
   Dashboard(english:english,supabaseAvailable:widget.supabaseAvailable,accountName:accountName,onKhata:()=>setState(()=>tab=1),onDocument:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const BillListPage())),onTools:(kind)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>switch(kind){'location'=>LiveLocationPage(supabaseAvailable:widget.supabaseAvailable,english:english),'academy'=>AiTeacherAcademyPage(supabaseAvailable:widget.supabaseAvailable,english:english),_=>UtilityModulePage(kind:kind,title:const {'qr':'QR Code Maker','poster':'AI Poster Maker & Video Maker','reminders':'Reminders & Notes','calculator':'Smart Calculator'}[kind]??'Tools')}))),
-  KhataHubPage(shop:khata,personal:personalKhata,onShop:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LocalLedgerPage(title:'दुकानदार का खाता',items:khata,onAddPerson:()=>addLedgerPerson(khata),onCreditForPerson:(n)=>entry(false,n),onPaymentForPerson:(n)=>entry(true,n),onEditRecord:(r)=>editLedgerRecord(r,khata),onRenamePerson:(n)=>renameLedgerPerson(n,khata)))),onPersonal:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LocalLedgerPage(title:'पर्सनल उधार',items:personalKhata,onAddPerson:()=>addLedgerPerson(personalKhata),onCreditForPerson:(n)=>personalLoanEntry(false,n),onPaymentForPerson:(n)=>personalLoanEntry(true,n),onEditRecord:(r)=>editLedgerRecord(r,personalKhata),onRenamePerson:(n)=>renameLedgerPerson(n,personalKhata)))),onLinked:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LinkedKhataPage(supabaseAvailable:widget.supabaseAvailable)))),
+  KhataHubPage(shop:khata,personal:personalKhata,onShop:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LocalLedgerPage(title:'दुकानदार का खाता',items:khata,customers:shopCustomers,personal:false,onAddPerson:()=>addLedgerPerson(khata),onCreditForPerson:(n)=>entry(false,n),onPaymentForPerson:(n)=>entry(true,n),onGoods:(n)=>addGoodsEntry(n),onCorrection:(n)=>addBalanceCorrection(n,false),onEditRecord:(r)=>editLedgerRecord(r,khata),onRenamePerson:(n)=>renameLedgerPerson(n,khata),onEditCustomer:(c)=>editKhataCustomer(c,false),onDeleteCustomer:(c)=>deleteKhataCustomer(c,false),onReminder:(c)=>sendKhataReminder(c,false)))),onPersonal:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LocalLedgerPage(title:'पर्सनल उधार',items:personalKhata,customers:personalCustomers,personal:true,onAddPerson:()=>addLedgerPerson(personalKhata),onCreditForPerson:(n)=>personalLoanEntry(false,n),onPaymentForPerson:(n)=>personalLoanEntry(true,n),onGoods:(n)=>Future<void>.value(),onCorrection:(n)=>addBalanceCorrection(n,true),onEditRecord:(r)=>editLedgerRecord(r,personalKhata),onRenamePerson:(n)=>renameLedgerPerson(n,personalKhata),onEditCustomer:(c)=>editKhataCustomer(c,true),onDeleteCustomer:(c)=>deleteKhataCustomer(c,true),onReminder:(c)=>sendKhataReminder(c,true)))),onLinked:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LinkedKhataPage(supabaseAvailable:widget.supabaseAvailable)))),
    ExpenseOnlyPage(items:expensesList,onAdd:expense,onEdit:editExpense),
    ProfilePage(supabaseAvailable:widget.supabaseAvailable,onRestore:_restore,english:english,darkMode:darkMode,onDarkMode:(v){setState(()=>darkMode=v);_persist();},onLanguage:(v){setState(()=>english=v);_persist();},expensesList:expensesList,khata:khata,personalTransactions:personalTransactions)
  ];
@@ -632,6 +647,9 @@ class Dashboard extends StatelessWidget {
   }
 }
 
+double calculateBillLineTotal(double quantity,double unitPrice)=>quantity*unitPrice;
+double calculateBillTotal(Iterable<double> lineTotals)=>lineTotals.fold<double>(0,(sum,value)=>sum+value);
+
 class BillListPage extends StatefulWidget{
  const BillListPage({super.key});
  @override State<BillListPage> createState()=>_BillListPageState();
@@ -692,8 +710,11 @@ class _BillListPageState extends State<BillListPage>{
  void _watch(_BillRow r){r.item.addListener(_refresh);r.qty.addListener(_refresh);r.price.addListener(_refresh);}
  void _refresh(){if(mounted)setState((){});}
  @override void dispose(){_name.dispose();_phone.dispose();for(final r in _rows){r.dispose();}super.dispose();}
- double _lineTotal(_BillRow r)=>(double.tryParse(r.qty.text.trim())??0)*(double.tryParse(r.price.text.trim())??0);
- double get _total=>_rows.fold<double>(0,(sum,r)=>sum+_lineTotal(r));
+ double _qty(_BillRow r)=>double.tryParse(r.qty.text.trim())??0;
+ double _price(_BillRow r)=>double.tryParse(r.price.text.trim())??0;
+ double _lineTotal(_BillRow r)=>calculateBillLineTotal(_qty(r),_price(r));
+ String? _validateRows(){if(_validRows.isEmpty)return 'कम से कम एक सामान का नाम भरें।';for(var i=0;i<_rows.length;i++){final r=_rows[i];if(r.item.text.trim().isEmpty)continue;final q=double.tryParse(r.qty.text.trim());if(q==null||!q.isFinite||q<=0)return 'सामान ${i+1} की मात्रा शून्य से अधिक भरें।';final raw=r.price.text.trim();if(raw.isNotEmpty){final p=double.tryParse(raw);if(p==null||!p.isFinite||p<0)return 'सामान ${i+1} की कीमत सही भरें।';}if(_mode=='bill'&&raw.isEmpty)return 'बिल में सामान ${i+1} की कीमत भरें।';}return null;}
+ double get _total=>calculateBillTotal(_rows.where((r)=>r.item.text.trim().isNotEmpty).map(_lineTotal));
  String _qtyText(_BillRow r){final v=double.tryParse(r.qty.text.trim())??0;return v==v.roundToDouble()?v.toInt().toString():v.toString();}
  String _phoneForWhatsApp(){var p=_phone.text.replaceAll(RegExp(r'[^0-9]'),'');if(p.length==10)p='91$p';if(p.startsWith('0')&&p.length==11)p='91${p.substring(1)}';return p;}
  void _addRow(){final r=_BillRow();_watch(r);setState(()=>_rows.add(r));}
@@ -735,7 +756,7 @@ class _BillListPageState extends State<BillListPage>{
   return doc.save();
  }
  Future<void> _sharePdf()async{
-  if(_validRows.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('कम से कम एक सामान जोड़ें।')));return;}
+  final validation=_validateRows();if(validation!=null){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(validation)));return;}
   setState(()=>_pdfBusy=true);
   try{
    final bytes=await _buildPdf();
@@ -746,15 +767,15 @@ class _BillListPageState extends State<BillListPage>{
   finally{if(mounted)setState(()=>_pdfBusy=false);}
  }
  Future<void> _printPdf()async{
-  if(_validRows.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('कम से कम एक सामान जोड़ें।')));return;}
+  final validation=_validateRows();if(validation!=null){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(validation)));return;}
   setState(()=>_pdfBusy=true);
   try{final bytes=await _buildPdf();await Printing.layoutPdf(onLayout:(_)=>bytes);}
   catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('PDF प्रिंट नहीं हो पाया: $e')));}
   finally{if(mounted)setState(()=>_pdfBusy=false);}
  }
  Future<void> _sendWhatsApp()async{
-  if(_validRows.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('कम से कम एक सामान जोड़ें।')));return;}
-  final phone=_phoneForWhatsApp();if(phone.length<11||phone.length>15){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('सही WhatsApp नंबर दर्ज करें।')));return;}
+  final validation=_validateRows();if(validation!=null){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(validation)));return;}
+  final phone=_phoneForWhatsApp();if(!RegExp(r'^(91)?[6-9][0-9]{9}$').hasMatch(phone)){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('भारत का सही 10 अंकों का WhatsApp नंबर दर्ज करें।')));return;}
   final uri=Uri.parse('https://wa.me/$phone?text=${Uri.encodeComponent(_message())}');
   if(!await launchUrl(uri,mode:LaunchMode.externalApplication)&&mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('WhatsApp नहीं खुल पाया।')));}
  }
@@ -765,7 +786,7 @@ class _BillListPageState extends State<BillListPage>{
    const SizedBox(height:12),Wrap(spacing:10,children:[ChoiceChip(label:const Text('दुकानदार'),selected:!_homeUse,onSelected:(_)=>setState(()=>_homeUse=false)),ChoiceChip(label:const Text('घर के लिए'),selected:_homeUse,onSelected:(_)=>setState((){_homeUse=true;_mode='list';}))]),
    const SizedBox(height:14),if(!_homeUse)TextField(controller:_name,decoration:const InputDecoration(labelText:'ग्राहक / दुकान का नाम',border:OutlineInputBorder())),
    if(!_homeUse)const SizedBox(height:12),TextField(controller:_phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'WhatsApp मोबाइल नंबर',hintText:'10 अंकों का नंबर',border:OutlineInputBorder())),
-   const SizedBox(height:18),FilledButton(onPressed:(){if((!_homeUse&&_name.text.trim().isEmpty)||_phoneForWhatsApp().length<11){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('सही जानकारी और WhatsApp नंबर भरें।')));return;}setState(()=>_started=true);},child:const Text('आगे बढ़ें'))
+   const SizedBox(height:18),FilledButton(onPressed:(){if((!_homeUse&&_name.text.trim().isEmpty)||!RegExp(r'^(91)?[6-9][0-9]{9}$').hasMatch(_phoneForWhatsApp())){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('सही जानकारी और भारत का 10 अंकों का WhatsApp नंबर भरें।')));return;}setState(()=>_started=true);},child:const Text('आगे बढ़ें'))
   ]):ListView(padding:const EdgeInsets.all(16),children:[
    Text(_name.text.trim().isNotEmpty?'दुकान / ग्राहक: ${_name.text.trim()}  •  WhatsApp: ${_phone.text.trim()}':'WhatsApp: ${_phone.text.trim()}',style:const TextStyle(fontWeight:FontWeight.w800)),
    Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:_openHistory,icon:const Icon(Icons.history),label:const Text('पुराने बिल'))),
@@ -782,7 +803,7 @@ class _BillListPageState extends State<BillListPage>{
      const SizedBox(width:8),
      Expanded(flex:2,child:DropdownButtonFormField<String>(isExpanded:true,initialValue:r.unit,decoration:const InputDecoration(labelText:'यूनिट',border:OutlineInputBorder()),items:_units.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value,overflow:TextOverflow.ellipsis))).toList(),onChanged:(v){if(v!=null)setState(()=>r.unit=v);})),
     ]),
-    if(_mode=='bill')Padding(padding:const EdgeInsets.only(top:8),child:TextField(controller:r.price,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'प्रति यूनिट कीमत (₹)',hintText:'उदाहरण: 45',border:OutlineInputBorder())))
+    Padding(padding:const EdgeInsets.only(top:8),child:TextField(controller:r.price,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:_mode=='bill'?'प्रति यूनिट कीमत (₹)':'कीमत (वैकल्पिक ₹)',hintText:_mode=='bill'?'उदाहरण: 45':'खाली छोड़ सकते हैं',border:const OutlineInputBorder())))
    ])));}),
    OutlinedButton.icon(onPressed:_addRow,icon:const Icon(Icons.add),label:const Text('एक और सामान जोड़ें')),
    if(_mode=='bill')Padding(padding:const EdgeInsets.symmetric(vertical:14),child:Text('कुल राशि: ₹${_total.toStringAsFixed(2)}',textAlign:TextAlign.right,style:const TextStyle(fontSize:21,fontWeight:FontWeight.w900))),
@@ -808,39 +829,26 @@ class KhataHubPage extends StatelessWidget{
  Widget _card(String a,String b,String c,VoidCallback f)=>Card(color:surfaceColor,child:ListTile(title:Text(a,style:TextStyle(color:navy,fontWeight:FontWeight.w900)),subtitle:Text(b),trailing:c.isEmpty?Icon(Icons.chevron_right):Text(c),onTap:f));
 }
 class LocalLedgerPage extends StatefulWidget{
- final String title;final List<Record> items;final Future<void> Function() onAddPerson;
- final Future<void> Function(String) onCreditForPerson,onPaymentForPerson;
- final Future<void> Function(Record) onEditRecord;final Future<void> Function(String) onRenamePerson;
- const LocalLedgerPage({super.key,required this.title,required this.items,required this.onAddPerson,required this.onCreditForPerson,required this.onPaymentForPerson,required this.onEditRecord,required this.onRenamePerson});
+ final String title;final List<Record> items;final List<KhataCustomer> customers;final bool personal;final Future<void> Function() onAddPerson;final Future<void> Function(String) onCreditForPerson,onPaymentForPerson,onGoods,onCorrection;final Future<void> Function(Record) onEditRecord;final Future<void> Function(String) onRenamePerson;final Future<void> Function(KhataCustomer) onEditCustomer,onDeleteCustomer,onReminder;
+ const LocalLedgerPage({super.key,required this.title,required this.items,required this.customers,required this.personal,required this.onAddPerson,required this.onCreditForPerson,required this.onPaymentForPerson,required this.onGoods,required this.onCorrection,required this.onEditRecord,required this.onRenamePerson,required this.onEditCustomer,required this.onDeleteCustomer,required this.onReminder});
  @override State<LocalLedgerPage> createState()=>_LocalLedgerPageState();
 }
 class _LocalLedgerPageState extends State<LocalLedgerPage>{
  @override Widget build(BuildContext context){
-  final people=<String,List<Record>>{};for(final e in widget.items){people.putIfAbsent(e.name,()=>[]).add(e);}
+  final names=<String>{...widget.customers.map((c)=>c.name),...widget.items.map((r)=>r.name)};final dueAll=widget.items.fold<double>(0,(sum,r)=>sum+r.amount);
   return Scaffold(bottomNavigationBar:const BannerAdSlot(),appBar:AppBar(title:Text(widget.title)),body:ListView(padding:const EdgeInsets.all(16),children:[
-   Text('कुल बकाया: ₹${money(widget.items.fold<double>(0,(s,e)=>s+e.amount))}',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:21)),
-   const SizedBox(height:12),
-   SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()async{await widget.onAddPerson();if(mounted)setState((){});},icon:const Icon(Icons.person_add_alt_1),label:const Text('ग्राहक जोड़ें'))),
-   if(people.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('अभी कोई नाम नहीं जोड़ा गया है।')),
-   ...people.entries.map((entry){
-    final due=entry.value.fold<double>(0,(sum,r)=>sum+r.amount);
-    return Card(color:surfaceColor,child:ListTile(
-     title:Text(entry.key,style:TextStyle(color:navy,fontWeight:FontWeight.w900)),
-     subtitle:Text('बकाया / शेष: ₹${money(due)}'),
-     trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-      IconButton(tooltip:'नाम एडिट करें',onPressed:()=>widget.onRenamePerson(entry.key),icon:const Icon(Icons.edit_outlined)),
-      TextButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CustomerLedgerPage(
-       name:entry.key,items:widget.items,onCredit:()=>widget.onCreditForPerson(entry.key),onPayment:()=>widget.onPaymentForPerson(entry.key),onEditRecord:widget.onEditRecord,
-      ))),child:const Text('हिसाब')),
-     ]),
-    ));
+   Text('कुल बकाया: ₹${money(dueAll)}',style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:21)),const SizedBox(height:12),
+   SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()async{await widget.onAddPerson();if(mounted)setState((){});},icon:const Icon(Icons.person_add_alt_1),label:Text(widget.personal?'व्यक्ति जोड़ें':'ग्राहक जोड़ें'))),
+   if(names.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('अभी कोई ग्राहक नहीं है। पहले नया ग्राहक जोड़ें।')),
+   ...names.map((name){final customer=widget.customers.where((c)=>c.name.trim().toLowerCase()==name.trim().toLowerCase()).firstOrNull;final rows=widget.items.where((r)=>r.name.trim().toLowerCase()==name.trim().toLowerCase()).toList();final due=rows.fold<double>(0,(sum,r)=>sum+r.amount);
+    return Card(color:surfaceColor,child:ListTile(leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:Text(name,style:TextStyle(color:navy,fontWeight:FontWeight.w900)),subtitle:Text(customer?.phone.isNotEmpty==true?customer!.phone:'WhatsApp नंबर नहीं जोड़ा'),trailing:Row(mainAxisSize:MainAxisSize.min,children:[Text('₹${money(due)}',style:TextStyle(color:due>0?red:green,fontWeight:FontWeight.w900)),if(customer!=null)PopupMenuButton<String>(onSelected:(a)async{if(a=='edit'){await widget.onEditCustomer(customer);}else if(a=='delete'){await widget.onDeleteCustomer(customer);}else{await widget.onReminder(customer);}if(mounted)setState((){});},itemBuilder:(_)=>const[PopupMenuItem(value:'edit',child:Text('नाम / नंबर एडिट करें')),PopupMenuItem(value:'remind',child:Text('WhatsApp रिमाइंडर')),PopupMenuItem(value:'delete',child:Text('प्रोफाइल हटाएँ'))])]),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CustomerLedgerPage(name:name,items:widget.items,onCredit:()=>widget.onCreditForPerson(name),onPayment:()=>widget.onPaymentForPerson(name),onEditRecord:widget.onEditRecord,onGoods:widget.personal?null:()=>widget.onGoods(name),onCorrection:()=>widget.onCorrection(name),onReminder:customer==null?null:()=>widget.onReminder(customer)))));
    })
   ]));
  }
 }
 class CustomerLedgerPage extends StatefulWidget{
- final String name;final List<Record> items;final Future<void> Function() onCredit,onPayment;final Future<void> Function(Record) onEditRecord;
- const CustomerLedgerPage({super.key,required this.name,required this.items,required this.onCredit,required this.onPayment,required this.onEditRecord});
+ final String name;final List<Record> items;final Future<void> Function() onCredit,onPayment;final Future<void> Function(Record) onEditRecord;final Future<void> Function()? onGoods,onCorrection,onReminder;
+ const CustomerLedgerPage({super.key,required this.name,required this.items,required this.onCredit,required this.onPayment,required this.onEditRecord,this.onGoods,this.onCorrection,this.onReminder});
  @override State<CustomerLedgerPage> createState()=>_CustomerLedgerPageState();
 }
 class _CustomerLedgerPageState extends State<CustomerLedgerPage>{
@@ -857,6 +865,8 @@ class _CustomerLedgerPageState extends State<CustomerLedgerPage>{
     const SizedBox(width:8),
     Expanded(child:OutlinedButton.icon(onPressed:()async{await widget.onPayment();if(mounted)setState((){});},icon:const Icon(Icons.remove),label:const Text('पैसे घटाएँ'))),
    ]),
+   const SizedBox(height:12),
+   Wrap(spacing:8,runSpacing:8,children:[if(widget.onGoods!=null)OutlinedButton.icon(onPressed:widget.onGoods,icon:const Icon(Icons.inventory_2_outlined),label:const Text('सामान जोड़ें')),if(widget.onCorrection!=null)OutlinedButton.icon(onPressed:widget.onCorrection,icon:const Icon(Icons.edit_note),label:const Text('हिसाब सुधारें')),if(widget.onReminder!=null)OutlinedButton.icon(onPressed:widget.onReminder,icon:const Icon(Icons.chat_outlined),label:const Text('WhatsApp रिमाइंडर'))]),
    const SizedBox(height:12),
    if(records.isEmpty)const Padding(padding:EdgeInsets.all(20),child:Text('इस ग्राहक का अभी कोई लेन-देन नहीं है।')),
    ...records.map((record)=>Card(color:surfaceColor,child:ListTile(
