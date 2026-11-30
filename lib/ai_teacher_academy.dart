@@ -1015,10 +1015,12 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       if (mounted && chunk.isNotEmpty) await _tts.speak(chunk);
       if (mounted) setState(() => _speaking = false);
     } catch (_) {
-      if (mounted) setState(() {
-        _speaking = false;
-        _voiceMessage = 'इस फोन में चुनी गई भाषा की आवाज़ उपलब्ध नहीं है।';
-      });
+      if (mounted) {
+        setState(() {
+          _speaking = false;
+          _voiceMessage = 'इस फोन में चुनी गई भाषा की आवाज़ उपलब्ध नहीं है।';
+        });
+      }
     }
   }
 
