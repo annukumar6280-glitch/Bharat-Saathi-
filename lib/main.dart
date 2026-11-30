@@ -471,7 +471,7 @@ final serviceTransactions=<Record>[];
    ExpenseOnlyPage(items:expensesList,onAdd:expense,onEdit:editExpense),
    ProfilePage(supabaseAvailable:widget.supabaseAvailable,onRestore:_restore,english:english,darkMode:darkMode,onDarkMode:(v){setState(()=>darkMode=v);_persist();},onLanguage:(v){setState(()=>english=v);_persist();},expensesList:expensesList,khata:khata,personalTransactions:personalTransactions)
  ];
- return Scaffold(appBar:AppBar(titleSpacing:17,backgroundColor:const Color(0xFFF9FAFF),foregroundColor:navy,title:Row(children:[Container(width:48,height:48,decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF292260),Color(0xFF51429B)]),borderRadius:BorderRadius.circular(16),boxShadow:[BoxShadow(color:navy.withValues(alpha:.15),blurRadius:12,offset:const Offset(0,4))]),child:const Icon(Icons.auto_stories_rounded,color:Color(0xFFFFB02E),size:30)),const SizedBox(width:11),Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[RichText(text:TextSpan(children:[TextSpan(text:english?'Bharat ':'भारत ',style:const TextStyle(color:Color(0xFFE97824),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5)),TextSpan(text:english?'Saathi':'साथी',style:const TextStyle(color:Color(0xFF16864B),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5))])),Text(english?'Smart Khata & Expenses':'स्मार्ट खाता और खर्च',style:const TextStyle(fontSize:11,color:Color(0xFF68708F),fontWeight:FontWeight.w600))])]),actions:[IconButton(onPressed:()=>setState(()=>tab=3),icon:Icon(Icons.person_outline,size:26))]),body:SafeArea(child:loaded?Column(children:[Expanded(child:IndexedStack(index:tab,children:pages))]):Center(child:CircularProgressIndicator())),bottomNavigationBar:Column(mainAxisSize:MainAxisSize.min,children:[if(tab==1||tab==2||tab==3)const BannerAdSlot(),NavigationBar(height:68,backgroundColor:const Color(0xFF30266F),indicatorColor:const Color(0xFFFFB02E),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[NavigationDestination(icon:Icon(Icons.home_outlined),label:english?'Home':'होम'),NavigationDestination(icon:Icon(Icons.menu_book_outlined),label:english?'Khata':'खाता'),NavigationDestination(icon:Icon(Icons.payments_outlined),label:english?'Expenses':'खर्च'),NavigationDestination(icon:Icon(Icons.person_outline),label:english?'Profile':'प्रोफाइल')]) ]));
+ return Scaffold(appBar:AppBar(titleSpacing:17,backgroundColor:const Color(0xFFF9FAFF),foregroundColor:navy,title:Row(children:[Container(width:48,height:48,decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF292260),Color(0xFF51429B)]),borderRadius:BorderRadius.circular(16),boxShadow:[BoxShadow(color:navy.withValues(alpha:.15),blurRadius:12,offset:const Offset(0,4))]),child:const Icon(Icons.auto_stories_rounded,color:Color(0xFFFFB02E),size:30)),const SizedBox(width:11),Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[RichText(text:TextSpan(children:[TextSpan(text:english?'Bharat ':'भारत ',style:const TextStyle(color:Color(0xFFE97824),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5)),TextSpan(text:english?'Saathi':'साथी',style:const TextStyle(color:Color(0xFF16864B),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5))])),Text(english?'Smart Khata & Expenses':'स्मार्ट खाता और खर्च',style:const TextStyle(fontSize:11,color:Color(0xFF68708F),fontWeight:FontWeight.w600))])]),actions:[IconButton(onPressed:()=>setState(()=>tab=3),icon:Icon(Icons.person_outline,size:26))]),body:SafeArea(child:loaded?Column(children:[Expanded(child:IndexedStack(index:tab,children:pages))]):Center(child:CircularProgressIndicator())),bottomNavigationBar:SafeArea(top:false,child:Column(mainAxisSize:MainAxisSize.min,children:[if(tab==1||tab==2||tab==3)const BannerAdSlot(),NavigationBar(height:64,backgroundColor:const Color(0xFF30266F),indicatorColor:const Color(0xFFFFB02E),labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[NavigationDestination(icon:Icon(Icons.home_outlined),label:english?'Home':'होम'),NavigationDestination(icon:Icon(Icons.menu_book_outlined),label:english?'Khata':'खाता'),NavigationDestination(icon:Icon(Icons.payments_outlined),label:english?'Expenses':'खर्च'),NavigationDestination(icon:Icon(Icons.person_outline),label:english?'Profile':'प्रोफाइल')]) ])));
  }
  Widget fab(String s,VoidCallback f)=>FloatingActionButton.extended(onPressed:f,backgroundColor:navy,foregroundColor:Colors.white,icon:Icon(Icons.add),label:Text(s));
 }
@@ -555,10 +555,13 @@ class Dashboard extends StatelessWidget {
               style: const TextStyle(color: Color(0xFF737C95), fontSize: 12, fontWeight: FontWeight.w700)),
           ]),
           const SizedBox(height: 11),
-          GridView.count(
+          LayoutBuilder(builder: (context, constraints) {
+            final columns = constraints.maxWidth < 350 ? 1 : 2;
+            final ratio = columns == 1 ? 2.05 : (constraints.maxWidth < 390 ? .68 : .82);
+            return GridView.count(
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12,
-            childAspectRatio: .91,
+            crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12,
+            childAspectRatio: ratio,
             children: [
               _tile(english ? 'Khata Book' : 'खाता बुक',
                 english ? 'Shop and personal ledger' : 'दुकान और पर्सनल हिसाब',
@@ -567,7 +570,8 @@ class Dashboard extends StatelessWidget {
                 english ? 'Create bill or shopping list' : 'बिल या सामान की पर्ची बनाएँ',
                 Icons.receipt_long_rounded, const Color(0xFFFFEBDD), const Color(0xFFD58B45), onDocument),
             ],
-          ),
+          );
+          }),
           const SizedBox(height: 22),
           Row(children: [
             Expanded(child: Text(english ? 'Smart Tools & Features' : 'स्मार्ट टूल और सुविधाएँ',
@@ -576,10 +580,13 @@ class Dashboard extends StatelessWidget {
               style: const TextStyle(color: Color(0xFF737C95), fontSize: 12, fontWeight: FontWeight.w700)),
           ]),
           const SizedBox(height: 11),
-          GridView.count(
+          LayoutBuilder(builder: (context, constraints) {
+            final columns = constraints.maxWidth < 350 ? 1 : 2;
+            final ratio = columns == 1 ? 2.05 : (constraints.maxWidth < 390 ? .62 : .76);
+            return GridView.count(
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12,
-            childAspectRatio: .82,
+            crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12,
+            childAspectRatio: ratio,
             children: [
               _tile('AI Teacher Academy', 'सीखें, अभ्यास करें और AI टीचर से पूछें',
                 Icons.school_rounded, const Color(0xFFEAE3FF), const Color(0xFF7660C7), () => onTools('academy')),
@@ -594,7 +601,8 @@ class Dashboard extends StatelessWidget {
               _tile('Family & Friends Live Location', 'फैमिली की लाइव लोकेशन',
                 Icons.location_on_rounded, const Color(0xFFFFE5E0), const Color(0xFFC86D62), () => onTools('location')),
             ],
-          ),
+          );
+          }),
           const SizedBox(height: 13),
           Center(child: Text(
             english ? 'Simple tools for your everyday life' : 'आपकी रोज़मर्रा की ज़िंदगी के लिए आसान सुविधाएँ',
@@ -624,9 +632,11 @@ class Dashboard extends StatelessWidget {
             ),
             border: Border.all(color: Color.lerp(accent, Colors.white, .55)!, width: 1.1),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: LayoutBuilder(builder: (context, constraints) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             SizedBox(
-              height: 76,
+              height: (constraints.maxHeight * .38).clamp(54.0, 76.0),
               child: Stack(clipBehavior: Clip.none, children: [
                 Positioned(right: 2, top: 0, child: Container(
                   width: 82, height: 82,
@@ -651,12 +661,12 @@ class Dashboard extends StatelessWidget {
               ]),
             ),
             const SizedBox(height: 7),
-            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFF25205C), fontSize: 16, fontWeight: FontWeight.w900, height: 1.17)),
-            const SizedBox(height: 6),
-            Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFF5E6883), fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.25)),
-          ]),
+            Flexible(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF25205C), fontSize: 16, fontWeight: FontWeight.w900, height: 1.17))),
+            const SizedBox(height: 4),
+            Flexible(child: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF5E6883), fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.2))),
+          ])),
         ),
       ),
     );
