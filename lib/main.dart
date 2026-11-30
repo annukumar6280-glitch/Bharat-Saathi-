@@ -1355,7 +1355,8 @@ class _CoinWalletPageState extends State<CoinWalletPage>{
  bool loading=true,working=false;
  int balancePaise=0,rewardCoins=0;
  String referralCode='';
- bool referralApplied=false;
+ bool referralApplied=false,subscriptionActive=false;
+ String activePlan='free';String? subscriptionExpiry;
  List<Map<String,dynamic>> history=[];
  final referralController=TextEditingController();
  String? error,message;
@@ -1369,17 +1370,22 @@ class _CoinWalletPageState extends State<CoinWalletPage>{
     client.from('commerce_wallets').select('wallet_balance_paise,reward_coin_balance').eq('user_id',user.id).maybeSingle(),
     client.from('commerce_wallet_ledger').select('direction,amount_paise,entry_type,description,created_at').eq('user_id',user.id).order('created_at',ascending:false).limit(40),
     client.from('commerce_profiles').select('referral_code,referred_by').eq('user_id',user.id).maybeSingle(),
+    client.from('ai_teacher_subscriptions').select('plan_tier,status,expires_at').eq('user_id',user.id).maybeSingle(),
    ]);
    if(!mounted)return;
    final wallet=results[0] as Map<String,dynamic>?;
    final transactions=results[1] as List;
    final profile=results[2] as Map<String,dynamic>?;
+   final subscription=results[3] as Map<String,dynamic>?;
    setState((){
     balancePaise=(wallet?['wallet_balance_paise'] as num?)?.toInt()??0;
     rewardCoins=(wallet?['reward_coin_balance'] as num?)?.toInt()??0;
     history=transactions.map((e)=>Map<String,dynamic>.from(e as Map)).toList();
     referralCode=profile?['referral_code']?.toString()??'';
     referralApplied=profile?['referred_by']!=null;
+    activePlan=subscription?['plan_tier']?.toString()??'free';
+    subscriptionActive=subscription?['status']=='active' && (DateTime.tryParse(subscription?['expires_at']?.toString()??'')?.isAfter(DateTime.now().toUtc())??false);
+    subscriptionExpiry=subscription?['expires_at']?.toString();
     loading=false;error=null;
    });
   }catch(e){if(mounted)setState((){loading=false;error=e.toString();});}
@@ -1392,6 +1398,16 @@ class _CoinWalletPageState extends State<CoinWalletPage>{
    await Supabase.instance.client.rpc('apply_bharat_saathi_referral_code',params:{'p_referral_code':code});
    if(!mounted)return;
    referralController.clear();setState(()=>message='रेफरल सफल! आपको 5 Reward Coins मिले। रेफर करने वाले को भी 5 कॉइन मिले।');
+   await _load();
+  }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
+  finally{if(mounted)setState(()=>working=false);}
+ }
+ Future<void> _buyPlan(String plan)async{
+  setState(()=>working=true);
+  try{
+   await Supabase.instance.client.rpc('purchase_ai_teacher_subscription',params:{'p_plan_tier':plan});
+   if(!mounted)return;
+   setState(()=>message='AI Teacher का $plan प्लान सफलतापूर्वक सक्रिय हो गया।');
    await _load();
   }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
   finally{if(mounted)setState(()=>working=false);}
@@ -1422,6 +1438,22 @@ class _CoinWalletPageState extends State<CoinWalletPage>{
    const SizedBox(height:12),
    Card(color:surfaceColor,child:const ListTile(leading:Icon(Icons.add_card),title:Text('वॉलेट में पैसे जोड़ें'),subtitle:Text('पेमेंट गेटवे अभी कनेक्ट नहीं है। सुरक्षित पेमेंट वेरिफिकेशन जुड़ने के बाद टॉप-अप चालू होगा।'))),
    const SizedBox(height:10),
+   Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('AI Teacher Monthly Plans',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+    const SizedBox(height:5),Text(subscriptionActive?'सक्रिय प्लान: ${activePlan.toUpperCase()} • समाप्ति: ${subscriptionExpiry??''}':'कोई पेड प्लान सक्रिय नहीं है। खरीदारी इसी रुपये वाले वॉलेट से होगी।',style:TextStyle(color:subscriptionActive?green:muted,fontSize:12,fontWeight:FontWeight.w700)),
+    const SizedBox(height:8),
+    for(final plan in const [
+      ('starter','Starter','₹349 / महीना','5 मिनट रोज़'),
+      ('premium','Premium','₹499 / महीना','10 मिनट रोज़'),
+      ('pro','Pro','₹999 / महीना','20 मिनट रोज़'),
+    ]) Card(color:Colors.white,child:ListTile(
+      title:Text(plan.$2,style:const TextStyle(fontWeight:FontWeight.w900)),
+      subtitle:Text('${plan.$3} • ${plan.$4} केवल माइक दबाकर बोलने का समय'),
+      trailing:FilledButton(onPressed:working?null:()=>_buyPlan(plan.$1),child:const Text('चुनें')),
+    )),
+    const Text('माइक छोड़ते ही टाइमर रुकता है। AI Teacher का जवाब सुनने का समय नहीं कटता। लिखकर सवाल-जवाब सभी प्लान में उपलब्ध हैं।',style:TextStyle(color:muted,fontSize:12)),
+   ])),
+   const SizedBox(height:12),
    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('Reward Coins',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
     const SizedBox(height:4),Text('$rewardCoins कॉइन',style:TextStyle(fontSize:25,color:navy,fontWeight:FontWeight.w900)),
