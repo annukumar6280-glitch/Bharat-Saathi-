@@ -272,10 +272,10 @@ void main() {
     expect(find.text('रकम घटाएँ'), findsNothing);
 
     // Create a customer first, then open that customer's own ledger.
-    await tester.tap(find.text('ग्राहक जोड़ें'));
+    await tester.tap(find.text('व्यक्ति जोड़ें'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'दोस्त');
-    await tester.tap(find.widgetWithText(FilledButton, 'ग्राहक जोड़ें'));
+    await tester.tap(find.text('सेव करें'));
     await tester.pumpAndSettle();
     await flushStorage(tester);
     expect(find.text('दोस्त'), findsOneWidget);
