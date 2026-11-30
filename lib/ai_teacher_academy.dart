@@ -27,17 +27,21 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   final ImagePicker _imagePicker = ImagePicker();
   XFile? _selectedImage;
   final List<Map<String, dynamic>> _notebookEntries = <Map<String, dynamic>>[];
+  int _selectedNotebookIndex = 0;
   String _voiceRecognizedText = '';
   bool _voiceQuestionSubmitted = false;
   Timer? _voiceFinalizeTimer;
   final _studentNameController = TextEditingController();
   String _studentName = '';
   String _studentClass = '';
+  String _learningMode = 'school';
+  String _language = 'Hindi';
   String _otherLearningGoal = '';
   final Set<String> _learningGoals = <String>{};
   bool _profileLoaded = false;
   static const _skillCourseOptions = <String>[
-    'कंप्यूटर', 'कोडिंग और प्रोग्रामिंग', 'सामान्य ज्ञान', 'प्रतियोगी परीक्षा',
+    'कंप्यूटर सीखें', 'टेक्निकल स्किल', 'कोडिंग और प्रोग्रामिंग',
+    'सामान्य ज्ञान (GK)', 'नौकरी की तैयारी', 'इंटरव्यू की तैयारी',
     'बिजनेस और उद्यमिता', 'डिजिटल स्किल', 'कला और संगीत', 'व्यक्तित्व विकास',
   ];
 
@@ -68,13 +72,34 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       'लेखांकन', 'व्यवसाय अध्ययन', 'कंप्यूटर साइंस', 'इन्फॉर्मेटिक्स प्रैक्टिसेज', 'संस्कृत'];
   }
 
-  List<String> _availableLearningOptions(String studyClass) =>
-      [..._subjectOptionsForClass(studyClass), ..._skillCourseOptions];
   static const _classOptions = <String>[
     'कक्षा 1', 'कक्षा 2', 'कक्षा 3', 'कक्षा 4', 'कक्षा 5', 'कक्षा 6',
     'कक्षा 7', 'कक्षा 8', 'कक्षा 9', 'कक्षा 10', 'कक्षा 11', 'कक्षा 12',
-    'कॉलेज / विश्वविद्यालय', 'नौकरी / प्रतियोगी परीक्षा', 'स्वयं सीखना / अन्य',
   ];
+
+  String _courseForSelection(String selection) {
+    switch (selection) {
+      case 'अंग्रेज़ी':
+      case 'English':
+      case 'इंटरव्यू की तैयारी':
+        return 'English Skills';
+      case 'कंप्यूटर':
+      case 'कंप्यूटर सीखें':
+      case 'टेक्निकल स्किल':
+      case 'कोडिंग और प्रोग्रामिंग':
+      case 'डिजिटल स्किल':
+        return 'Computer & Digital Skills';
+      case 'गणित':
+      case 'सामान्य ज्ञान':
+      case 'सामान्य ज्ञान (GK)':
+        return 'Maths & General Knowledge';
+      case 'बिजनेस और उद्यमिता':
+      case 'नौकरी की तैयारी':
+        return 'Business Skills';
+      default:
+        return selection;
+    }
+  }
   final SpeechToText _speech = SpeechToText();
   final FlutterTts _tts = FlutterTts();
   final Stopwatch _voiceStopwatch = Stopwatch();
@@ -296,6 +321,10 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
         _notebookEntries
           ..clear()
           ..addAll(decoded.whereType<Map>().map((entry) => Map<String, dynamic>.from(entry)));
+        for (final entry in _notebookEntries) {
+          entry.putIfAbsent('isPinned', () => false);
+          entry.putIfAbsent('noteId', () => DateTime.now().microsecondsSinceEpoch.toString());
+        }
         if (mounted) setState(() {});
       }
     } catch (_) {
@@ -311,12 +340,59 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       'createdAt': DateTime.now().toIso8601String(),
       'subject': _topic,
       'studyClass': _studentClass,
+      'learningMode': _learningMode,
+      'isPinned': false,
+      'noteId': DateTime.now().microsecondsSinceEpoch.toString(),
     };
     _notebookEntries.insert(0, entry);
+    _selectedNotebookIndex = 0;
     if (_notebookEntries.length > 100) _notebookEntries.removeRange(100, _notebookEntries.length);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_notebookKey, jsonEncode(_notebookEntries));
     if (mounted) setState(() {});
+  }
+
+
+  Future<void> _persistNotebook() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_notebookKey, jsonEncode(_notebookEntries));
+  }
+
+  Future<void> _toggleNotebookPin() async {
+    if (_notebookEntries.isEmpty || _selectedNotebookIndex >= _notebookEntries.length) return;
+    setState(() {
+      final entry = _notebookEntries[_selectedNotebookIndex];
+      entry['isPinned'] = !(entry['isPinned'] == true);
+    });
+    await _persistNotebook();
+  }
+
+  Future<void> _deleteNotebookEntry() async {
+    if (_notebookEntries.isEmpty || _selectedNotebookIndex >= _notebookEntries.length) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('नोट डिलीट करें?'),
+        content: const Text('यह नोट इस फोन की नोटबुक से हट जाएगा। सेव/पिन किए हुए नोट भी डिलीट किए जा सकते हैं।'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('रहने दें')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('डिलीट करें')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() {
+      _notebookEntries.removeAt(_selectedNotebookIndex);
+      if (_selectedNotebookIndex >= _notebookEntries.length) {
+        _selectedNotebookIndex = _notebookEntries.isEmpty ? 0 : _notebookEntries.length - 1;
+      }
+    });
+    await _persistNotebook();
+  }
+
+  void _goToNextNotebookEntry() {
+    if (_selectedNotebookIndex + 1 >= _notebookEntries.length) return;
+    setState(() => _selectedNotebookIndex++);
   }
 
   Future<void> _chooseQuestionPhoto() async {
@@ -346,13 +422,15 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     final prefs = await SharedPreferences.getInstance();
     _studentName = prefs.getString(_learnerProfileKey + '_name') ?? '';
     _studentClass = prefs.getString(_learnerProfileKey + '_class') ?? '';
+    _learningMode = prefs.getString(_learnerProfileKey + '_mode') ?? (_studentClass.isEmpty ? 'skills' : 'school');
+    _language = prefs.getString(_learnerProfileKey + '_language') ?? (_language);
     _otherLearningGoal = prefs.getString(_learnerProfileKey + '_other') ?? '';
     _learningGoals
       ..clear()
       ..addAll(prefs.getStringList(_learnerProfileKey + '_goals') ?? <String>[]);
     _studentNameController.text = _studentName;
     if (_learningGoals.isNotEmpty && !_learningGoals.contains(_topic)) {
-      _topic = _learningGoals.first;
+      _topic = _courseForSelection(_learningGoals.first);
       final parts = _courseParts[_topic] ?? const [];
       if (parts.isNotEmpty) {
         _part = parts.first.title;
@@ -364,7 +442,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     }
     if (mounted) {
       setState(() => _profileLoaded = true);
-      if (_studentName.trim().isEmpty || _studentClass.isEmpty || _learningGoals.isEmpty) {
+      if (_studentName.trim().isEmpty || _learningGoals.isEmpty || (_learningMode == 'school' && _studentClass.isEmpty)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _showLearnerProfileDialog(isRequired: true);
         });
@@ -374,7 +452,9 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
 
   Future<void> _showLearnerProfileDialog({bool isRequired = false}) async {
     final goals = Set<String>.from(_learningGoals);
-    String selectedClass = _studentClass.isEmpty ? _classOptions.first : _studentClass;
+    String selectedMode = _learningMode;
+    String selectedLanguage = _language;
+    String selectedClass = _classOptions.contains(_studentClass) ? _studentClass : _classOptions.first;
     final otherController = TextEditingController(text: _otherLearningGoal);
     final nameController = TextEditingController(text: _studentName);
     final saved = await showDialog<bool>(
@@ -401,41 +481,96 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text('आप किस क्लास में पढ़ते हैं या आपकी पढ़ाई का स्तर क्या है?'),
+                const Text('सबसे पहले सीखने की भाषा चुनें।',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<String>(
-                  initialValue: selectedClass,
+                  initialValue: selectedLanguage,
                   isExpanded: true,
-                  decoration: const InputDecoration(border: OutlineInputBorder()),
-                  items: _classOptions.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
+                  decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'भाषा'),
+                  items: const [
+                    DropdownMenuItem(value: 'Hindi', child: Text('हिंदी')),
+                    DropdownMenuItem(value: 'English', child: Text('English')),
+                  ],
                   onChanged: (value) {
-                    if (value != null) setDialogState(() { selectedClass = value; goals.removeWhere((goal) => !_availableLearningOptions(value).contains(goal) && goal != _otherLearningGoal); });
+                    if (value != null) setDialogState(() => selectedLanguage = value);
                   },
                 ),
                 const SizedBox(height: 16),
-                const Text('आप क्या-क्या सीखना चाहते हैं? जो लागू हो, उन पर टिक करें।',
+                const Text('आप क्या सीखना चाहते हैं?',
                   style: TextStyle(fontWeight: FontWeight.w700)),
-                ..._availableLearningOptions(selectedClass).map((goal) => CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  value: goals.contains(goal),
-                  title: Text(goal),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  onChanged: (checked) => setDialogState(() {
-                    if (checked == true) { goals.add(goal); } else { goals.remove(goal); }
-                  }),
-                )),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedMode,
+                  isExpanded: true,
+                  decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'सीखने का तरीका'),
+                  items: const [
+                    DropdownMenuItem(value: 'school', child: Text('स्कूल की पढ़ाई (कक्षा 1–12)')),
+                    DropdownMenuItem(value: 'skills', child: Text('स्किल / टेक्निकल / नौकरी की तैयारी')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() {
+                      selectedMode = value;
+                      goals.clear();
+                    });
+                  },
+                ),
+                const SizedBox(height: 16),
+                if (selectedMode == 'school') ...[
+                  const Text('पहले अपनी कक्षा चुनें।',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedClass,
+                    isExpanded: true,
+                    decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'कक्षा'),
+                    items: _classOptions.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
+                    onChanged: (value) {
+                      if (value != null) setDialogState(() {
+                        selectedClass = value;
+                        goals.removeWhere((goal) => !_subjectOptionsForClass(value).contains(goal));
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('अब अपनी कक्षा के विषय चुनें।',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                  ..._subjectOptionsForClass(selectedClass).map((goal) => CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: goals.contains(goal),
+                    title: Text(goal),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    onChanged: (checked) => setDialogState(() {
+                      if (checked == true) { goals.add(goal); } else { goals.remove(goal); }
+                    }),
+                  )),
+                ] else ...[
+                  const Text('यहाँ कक्षा या स्कूल के विषय नहीं आएँगे। सीधे अपनी स्किल चुनें।',
+                    style: TextStyle(fontSize: 13, color: Colors.blueGrey)),
+                  const SizedBox(height: 8),
+                  ..._skillCourseOptions.map((goal) => CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: goals.contains(goal),
+                    title: Text(goal),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    onChanged: (checked) => setDialogState(() {
+                      if (checked == true) { goals.add(goal); } else { goals.remove(goal); }
+                    }),
+                  )),
+                ],
                 const SizedBox(height: 6),
                 TextField(
                   controller: otherController,
-                  decoration: const InputDecoration(
-                    labelText: 'कोई और विषय (वैकल्पिक)',
-                    hintText: 'जैसे विज्ञान, हिंदी, सरकारी परीक्षा',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: selectedMode == 'school' ? 'कोई और स्कूल विषय (वैकल्पिक)' : 'कोई और स्किल (वैकल्पिक)',
+                    hintText: selectedMode == 'school' ? 'जैसे संस्कृत, इतिहास' : 'जैसे मोबाइल रिपेयरिंग, इलेक्ट्रॉनिक्स',
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text('आपकी जानकारी के अनुसार लेसन और टेस्ट का स्तर तय होगा।',
+                const Text('चुनी हुई भाषा और सीखने के तरीके के अनुसार AI Teacher जवाब देगा।',
                   style: TextStyle(fontSize: 12, color: Colors.blueGrey)),
               ],
             )),
@@ -449,7 +584,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
               onPressed: () {
                 if (nameController.text.trim().isEmpty || (goals.isEmpty && otherController.text.trim().isEmpty)) {
                   ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    const SnackBar(content: Text('कृपया नाम लिखें और कम-से-कम एक विषय चुनें या खुद लिखें।')),
+                    const SnackBar(content: Text('कृपया नाम लिखें और कम-से-कम एक विषय या स्किल चुनें।')),
                   );
                   return;
                 }
@@ -464,30 +599,33 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     if (saved == true) {
       final name = nameController.text.trim();
       final other = otherController.text.trim();
+      if (other.isNotEmpty) goals.add(other);
+      final selectedClassValue = selectedMode == 'school' ? selectedClass : '';
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_learnerProfileKey + '_name', name);
-      await prefs.setString(_learnerProfileKey + '_class', selectedClass);
+      await prefs.setString(_learnerProfileKey + '_class', selectedClassValue);
+      await prefs.setString(_learnerProfileKey + '_mode', selectedMode);
+      await prefs.setString(_learnerProfileKey + '_language', selectedLanguage);
       await prefs.setString(_learnerProfileKey + '_other', other);
-      if (other.isNotEmpty) goals.add(other);
       await prefs.setStringList(_learnerProfileKey + '_goals', goals.toList());
       if (!mounted) return;
       setState(() {
         _studentName = name;
-        _studentClass = selectedClass;
+        _studentClass = selectedClassValue;
+        _learningMode = selectedMode;
+        _language = selectedLanguage;
         _otherLearningGoal = other;
         _learningGoals
           ..clear()
           ..addAll(goals);
-        if (!_learningGoals.contains(_topic)) {
-          _topic = _learningGoals.first;
-          final parts = _courseParts[_topic] ?? const [];
-          if (parts.isNotEmpty) {
-            _part = parts.first.title;
-            _lesson = parts.first.lessons.first;
-          } else {
-            _part = 'आपकी पसंद का विषय';
-            _lesson = '$_topic की शुरुआत से पढ़ाई';
-          }
+        _topic = _courseForSelection(_learningGoals.first);
+        final parts = _courseParts[_topic] ?? const [];
+        if (parts.isNotEmpty) {
+          _part = parts.first.title;
+          _lesson = parts.first.lessons.first;
+        } else {
+          _part = 'आपकी पसंद का विषय';
+          _lesson = '$_topic की शुरुआत से पढ़ाई';
         }
         _answer = null;
         _error = null;
@@ -498,12 +636,14 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   }
 
   String get _learnerContext =>
-      'Student name: $_studentName. Study level/class: $_studentClass. '
+      'Student name: $_studentName. Learning path: ${_learningMode == 'school' ? 'School education' : 'Skill learning'}. '
+      'Study class: ${_studentClass.isEmpty ? 'Not applicable' : _studentClass}. Preferred language: $_language. '
       'Learning interests: ${_learningGoals.join(', ')}. '
-      'Additional requested subject: ${_otherLearningGoal.isEmpty ? 'None' : _otherLearningGoal}. '
+      'Additional requested subject or skill: ${_otherLearningGoal.isEmpty ? 'None' : _otherLearningGoal}. '
       'Selected subject/course: $_topic. Selected part: $_part. Selected lesson: $_lesson. '
-      'If this is a custom subject, create a complete, accurate, age-appropriate curriculum for it. Adapt vocabulary, explanations, examples, lesson difficulty, homework and quiz difficulty to this learner. '
-      'Address the learner by their first name naturally when helpful. Do not assume knowledge above their class level.';
+      'For school education, use the selected class and subject. For skill learning, do not assume or mention a school class or school subject. '
+      'If this is a custom subject or skill, create an accurate, practical curriculum for it. Adapt vocabulary, explanations, examples, lesson difficulty, homework and quiz difficulty to this learner. '
+      'Address the learner by their first name naturally when helpful.';
 
   String get _voiceUsageKey {
     final userId = _accountId;
@@ -701,7 +841,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
         'course': _topic,
         'part': _part,
         'lesson': _lesson,
-        'language': widget.english ? 'English' : 'Hindi',
+        'language': _language,
       },
     );
     final data = response.data;
@@ -985,7 +1125,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
           }
         },
         listenOptions: SpeechListenOptions(
-          localeId: widget.english ? 'en-IN' : 'hi-IN',
+          localeId: _language == 'English' ? 'en-IN' : 'hi-IN',
           listenFor: Duration(seconds: remaining),
           pauseFor: const Duration(seconds: 5),
         ),
@@ -1022,7 +1162,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     final answer = _answer;
     if (answer == null || answer.isEmpty) return;
     try {
-      await _tts.setLanguage(widget.english ? 'en-IN' : 'hi-IN');
+      await _tts.setLanguage(_language == 'English' ? 'en-IN' : 'hi-IN');
       if (!mounted) return;
       await _tts.setSpeechRate(0.45);
       if (!mounted) return;
@@ -1065,7 +1205,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   }
 
   Future<void> _teachFullLesson() async {
-    _question.text = 'मुझे $_topic विषय को $_studentClass के स्तर के अनुसार बिल्कुल शुरुआत से विस्तार से पढ़ाइए। पहले सीखने के लक्ष्य बताइए, फिर सरल परिभाषाएँ और जरूरी शब्द समझाइए, हर अवधारणा को क्रमवार उदाहरणों के साथ सिखाइए, जहाँ लागू हो वहाँ हल किए हुए सवाल या व्यावहारिक चरण दिखाइए, आम गलतियाँ और उनसे बचने के तरीके बताइए, फिर आसान से कठिन अभ्यास दीजिए। अंत में 5 जाँच प्रश्न और एक छोटा गृहकार्य दीजिए। उत्तर इतना पूरा हो कि विद्यार्थी बिना दूसरी वेबसाइट खोले इस लेसन का अध्ययन कर सके।';
+    _question.text = 'मुझे $_topic विषय को ${_studentClass.isEmpty ? 'शुरुआती स्तर' : '$_studentClass के स्तर'} के अनुसार बिल्कुल शुरुआत से विस्तार से पढ़ाइए। पहले सीखने के लक्ष्य बताइए, फिर सरल परिभाषाएँ और जरूरी शब्द समझाइए, हर अवधारणा को क्रमवार उदाहरणों के साथ सिखाइए, जहाँ लागू हो वहाँ हल किए हुए सवाल या व्यावहारिक चरण दिखाइए, आम गलतियाँ और उनसे बचने के तरीके बताइए, फिर आसान से कठिन अभ्यास दीजिए। अंत में 5 जाँच प्रश्न और एक छोटा गृहकार्य दीजिए। उत्तर इतना पूरा हो कि विद्यार्थी बिना दूसरी वेबसाइट खोले इस लेसन का अध्ययन कर सके।';
     await _askTeacher();
   }
 
@@ -1100,7 +1240,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
           'course': _topic,
           'part': _part,
           'lesson': _lesson,
-          'language': widget.english ? 'English' : 'Hindi',
+          'language': _language,
           if (imageBase64 != null) 'imageBase64': imageBase64,
           if (imageMimeType != null) 'imageMimeType': imageMimeType,
         },
@@ -1222,27 +1362,67 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                 Text('अभी आपकी नोटबुक खाली है',
                   style: TextStyle(fontWeight: FontWeight.w700)),
                 SizedBox(height: 4),
-                Text('AI Teacher से बोलकर, लिखकर या किताब की फोटो भेजकर पूछें। सवाल और जवाब यहाँ अपने-आप सेव होंगे।',
+                Text('AI Teacher से पूछे गए सवाल और जवाब यहाँ अपने-आप सेव होंगे। जरूरी नोट को पिन करके रखें।',
                   textAlign: TextAlign.center, style: TextStyle(color: Colors.blueGrey, height: 1.4)),
               ]),
             ))
-          else
-            ..._notebookEntries.map((entry) => Card(
+          else ...[
+            Row(children: [
+              Expanded(
+                child: DropdownButtonFormField<int>(
+                  value: _selectedNotebookIndex + 1,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'नोट नंबर चुनें',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  items: List.generate(_notebookEntries.length, (index) =>
+                    DropdownMenuItem<int>(
+                      value: index + 1,
+                      child: Text('नोट \${index + 1}\${_notebookEntries[index]['isPinned'] == true ? ' • सेव' : ''}'),
+                    )),
+                  onChanged: (value) {
+                    if (value != null) setState(() => _selectedNotebookIndex = value - 1);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: _notebookEntries[_selectedNotebookIndex]['isPinned'] == true ? 'सेव हटाएँ' : 'इस नोट को सेव रखें',
+                onPressed: _toggleNotebookPin,
+                icon: Icon(_notebookEntries[_selectedNotebookIndex]['isPinned'] == true ? Icons.bookmark : Icons.bookmark_border),
+              ),
+              IconButton.filledTonal(
+                tooltip: 'नोट डिलीट करें',
+                onPressed: _deleteNotebookEntry,
+                icon: const Icon(Icons.delete_outline, color: Colors.red),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text('नोट \${_selectedNotebookIndex + 1} / \${_notebookEntries.length}',
+                      style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.indigo))),
+                    if (_notebookEntries[_selectedNotebookIndex]['isPinned'] == true)
+                      const Chip(avatar: Icon(Icons.bookmark, size: 16), label: Text('सेव किया हुआ')),
+                  ]),
+                  const SizedBox(height: 8),
                   const Row(children: [
                     Icon(Icons.help_outline_rounded, size: 18, color: Colors.indigo),
                     SizedBox(width: 6),
                     Text('आपका सवाल', style: TextStyle(fontWeight: FontWeight.w800)),
                   ]),
                   const SizedBox(height: 6),
-                  SelectableText(entry['question']?.toString() ?? '',
+                  SelectableText(_notebookEntries[_selectedNotebookIndex]['question']?.toString() ?? '',
                     style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
-                  if ((entry['imageName']?.toString() ?? '').isNotEmpty)
+                  if ((_notebookEntries[_selectedNotebookIndex]['imageName']?.toString() ?? '').isNotEmpty)
                     Padding(padding: const EdgeInsets.only(top: 4),
-                      child: Text('फोटो: ' + entry['imageName'].toString(),
+                      child: Text('फोटो: ' + _notebookEntries[_selectedNotebookIndex]['imageName'].toString(),
                         style: const TextStyle(fontSize: 11, color: Colors.blueGrey))),
                   const Divider(height: 22),
                   const Row(children: [
@@ -1251,11 +1431,20 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                     Text('AI Teacher का जवाब', style: TextStyle(fontWeight: FontWeight.w800)),
                   ]),
                   const SizedBox(height: 6),
-                  SelectableText(entry['answer']?.toString() ?? '',
+                  SelectableText(_notebookEntries[_selectedNotebookIndex]['answer']?.toString() ?? '',
                     style: const TextStyle(height: 1.55)),
                 ]),
               ),
-            )),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                onPressed: _selectedNotebookIndex + 1 < _notebookEntries.length ? _goToNextNotebookEntry : null,
+                icon: const Icon(Icons.navigate_next),
+                label: const Text('अगला नोट'),
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           Card(
             child: Padding(
