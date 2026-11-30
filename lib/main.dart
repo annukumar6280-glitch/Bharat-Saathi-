@@ -501,67 +501,37 @@ class Dashboard extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 26),
         children: [
           Container(
-            padding: const EdgeInsets.fromLTRB(17, 15, 17, 15),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFFFFF),
-              borderRadius: BorderRadius.circular(22),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(17),
               border: Border.all(color: const Color(0xFFE7EAF4)),
-              boxShadow: const [BoxShadow(color: Color(0x0D26336A), blurRadius: 16, offset: Offset(0, 5))],
+              boxShadow: const [BoxShadow(color: Color(0x0D26336A), blurRadius: 12, offset: Offset(0, 3))],
             ),
-            child: Row(children: [
-              Container(
-                width: 48, height: 48,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFFFFF0D7), Color(0xFFFFDCA4)]),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Icon(Icons.waving_hand_rounded, color: Color(0xFFDA8420), size: 27),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                accountName.isNotEmpty ? accountName : 'Bharat Saathi',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFF25205C), fontSize: 17, fontWeight: FontWeight.w900),
               ),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(
-                  accountName.isNotEmpty
-                    ? (english ? 'Your account: $accountName' : 'खाता: $accountName')
-                    : (english ? 'Your account' : 'आपका खाता'),
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFF25205C), fontSize: 16, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  english ? 'Your daily business at a glance' : 'आपके रोज़ के कारोबार का साफ़ और आसान हिसाब',
-                  style: const TextStyle(color: Color(0xFF69738D), fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 7),
-                FutureBuilder<Map<String,dynamic>?>(
-                  future: !supabaseAvailable || Supabase.instance.client.auth.currentUser == null
-                    ? Future<Map<String,dynamic>?>.value(null)
-                    : Supabase.instance.client.from('commerce_wallets').select('wallet_balance_paise').eq('user_id',Supabase.instance.client.auth.currentUser!.id).maybeSingle(),
-                  builder: (context,snapshot) {
-                    final paise=(snapshot.data?['wallet_balance_paise'] as num?)?.toInt()??0;
-                    return Row(
-                      children: [
-                        const Icon(Icons.account_balance_wallet_outlined, size: 16, color: Color(0xFF16864B)),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Text(
-                            snapshot.connectionState == ConnectionState.waiting
-                                ? 'वॉलेट बैलेंस लोड हो रहा है'
-                                : 'वॉलेट बैलेंस: ₹${(paise / 100).toStringAsFixed(2)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            softWrap: false,
-                            style: const TextStyle(
-                              color: Color(0xFF16864B),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ])),
+              const SizedBox(height: 6),
+              FutureBuilder<Map<String,dynamic>?>(
+                future: !supabaseAvailable || Supabase.instance.client.auth.currentUser == null
+                  ? Future<Map<String,dynamic>?>.value(null)
+                  : Supabase.instance.client.from('commerce_wallets').select('wallet_balance_paise').eq('user_id',Supabase.instance.client.auth.currentUser!.id).maybeSingle(),
+                builder: (context,snapshot) {
+                  final paise=(snapshot.data?['wallet_balance_paise'] as num?)?.toInt()??0;
+                  return Row(children: [
+                    const Icon(Icons.account_balance_wallet_outlined, size: 17, color: Color(0xFF16864B)),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(
+                      snapshot.connectionState == ConnectionState.waiting ? 'वॉलेट बैलेंस लोड हो रहा है' : '₹${(paise / 100).toStringAsFixed(2)}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false,
+                      style: const TextStyle(color: Color(0xFF16864B), fontSize: 14, fontWeight: FontWeight.w900),
+                    )),
+                  ]);
+                },
+              ),
             ]),
           ),
           const SizedBox(height: 17),
@@ -574,7 +544,7 @@ class Dashboard extends StatelessWidget {
           const SizedBox(height: 11),
           LayoutBuilder(builder: (context, constraints) {
             final columns = constraints.maxWidth < 350 ? 1 : 2;
-            final ratio = columns == 1 ? 2.05 : (constraints.maxWidth < 390 ? .68 : .82);
+            final ratio = columns == 1 ? 3.45 : (constraints.maxWidth < 390 ? 1.72 : 1.95);
             return GridView.count(
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12,
@@ -599,7 +569,7 @@ class Dashboard extends StatelessWidget {
           const SizedBox(height: 11),
           LayoutBuilder(builder: (context, constraints) {
             final columns = constraints.maxWidth < 350 ? 1 : 2;
-            final ratio = columns == 1 ? 2.05 : (constraints.maxWidth < 390 ? .62 : .76);
+            final ratio = columns == 1 ? 3.45 : (constraints.maxWidth < 390 ? 1.72 : 1.95);
             return GridView.count(
             shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12,
@@ -633,57 +603,29 @@ class Dashboard extends StatelessWidget {
   Widget _tile(String title, String subtitle, IconData icon, Color tint, Color accent, VoidCallback tap) {
     return Material(
       color: Colors.white,
-      elevation: 2,
-      shadowColor: const Color(0x182A3768),
-      borderRadius: BorderRadius.circular(23),
+      elevation: 1,
+      shadowColor: const Color(0x122A3768),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: tap,
-        borderRadius: BorderRadius.circular(23),
+        borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(23),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [tint, Color.lerp(tint, Colors.white, .55)!],
-            ),
-            border: Border.all(color: Color.lerp(accent, Colors.white, .55)!, width: 1.1),
+            borderRadius: BorderRadius.circular(16),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [tint, Color.lerp(tint, Colors.white, .55)!]),
+            border: Border.all(color: Color.lerp(accent, Colors.white, .55)!, width: 1),
           ),
-          child: LayoutBuilder(builder: (context, constraints) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-            SizedBox(
-              height: (constraints.maxHeight * .38).clamp(54.0, 76.0),
-              child: Stack(clipBehavior: Clip.none, children: [
-                Positioned(right: 2, top: 0, child: Container(
-                  width: 82, height: 82,
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .30), shape: BoxShape.circle),
-                )),
-                Positioned(left: 1, top: 8, child: Container(
-                  width: 69, height: 69,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-                      colors: [Colors.white.withValues(alpha: .78), tint]),
-                    borderRadius: BorderRadius.circular(23),
-                    boxShadow: [BoxShadow(color: accent.withValues(alpha: .14), blurRadius: 15, offset: const Offset(0, 6))],
-                  ),
-                  child: Icon(icon, color: accent, size: 39),
-                )),
-                Positioned(right: 3, bottom: 4, child: Container(
-                  width: 34, height: 34,
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .58), shape: BoxShape.circle),
-                  child: Icon(Icons.auto_awesome_rounded, color: accent.withValues(alpha: .8), size: 18),
-                )),
-                Positioned(right: 0, top: 0, child: Icon(Icons.arrow_outward_rounded, color: accent.withValues(alpha: .55), size: 19)),
-              ]),
+          child: Row(children: [
+            Container(
+              width: 43, height: 43,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .75), borderRadius: BorderRadius.circular(13)),
+              child: Icon(icon, color: accent, size: 26),
             ),
-            const SizedBox(height: 7),
-            Flexible(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFF25205C), fontSize: 16, fontWeight: FontWeight.w900, height: 1.17))),
-            const SizedBox(height: 4),
-            Flexible(child: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFF5E6883), fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.2))),
-          ])),
+            const SizedBox(width: 9),
+            Expanded(child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF25205C), fontSize: 13, fontWeight: FontWeight.w900, height: 1.15))),
+          ]),
         ),
       ),
     );
@@ -1366,24 +1308,99 @@ class ProfilePage extends StatelessWidget{
    setting(Icons.lock_outline,english?'Account & Security':'अकाउंट और सुरक्षा',english?'Login or create your account':'लॉगिन करें या नया अकाउंट रजिस्टर करें',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AuthPage(supabaseAvailable:supabaseAvailable)))),
    setting(Icons.privacy_tip_outlined,english?'Privacy Policy':'प्राइवेसी पॉलिसी',english?'How Bharat Saathi handles your data':'आपका डेटा कैसे उपयोग होता है',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const PrivacyPolicyPage(english:false)))),
    Card(color:surfaceColor,child:ListTile(leading:Icon(Icons.language),title:Text('भाषा / Language'),trailing:DropdownButton<bool>(value:english,items:const[DropdownMenuItem(value:false,child:Text('हिंदी')),DropdownMenuItem(value:true,child:Text('English'))],onChanged:(v){if(v!=null)onLanguage(v);}))),
-   setting(Icons.account_balance_wallet_outlined,english?'Wallet & Rewards':'वॉलेट और रिवॉर्ड',english?'INR balance, Reward Coins and referral rewards':'रुपये का बैलेंस, रिवॉर्ड कॉइन और रेफरल',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CoinWalletPage(supabaseAvailable:supabaseAvailable)))),
+   setting(Icons.account_balance_wallet_outlined,english?'Rupee Wallet':'रुपये वाला वॉलेट',english?'INR balance and AI subscription':'रुपये का बैलेंस और AI सब्सक्रिप्शन',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>RupeeWalletPage(supabaseAvailable:supabaseAvailable)))),
+    setting(Icons.card_giftcard,english?'Rewards & Refer':'रिवॉर्ड कॉइन और रेफरल',english?'Reward Coins and referral rewards':'Reward Coins और रेफरल',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>RewardReferralPage(supabaseAvailable:supabaseAvailable)))),
     setting(Icons.sync,english?'Connected Khata':'लिंक किया हुआ खाता',english?'Shared shopkeeper and customer ledger':'दुकानदार और ग्राहक का साझा खाता',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LinkedKhataPage(supabaseAvailable:supabaseAvailable)))),
    setting(Icons.help_outline,english?'Help Centre':'सहायता केंद्र','WhatsApp: 6283398317',()=>launchUrl(Uri.parse('https://wa.me/916283398317?text='+Uri.encodeComponent('नमस्ते Bharat Saathi सहायता केंद्र')),mode:LaunchMode.externalApplication)),
    setting(Icons.cloud_sync,english?'Automatic cloud sync':'ऑटोमैटिक क्लाउड सिंक',english?'Records sync automatically; restore from cloud':'रिकॉर्ड अपने-आप सिंक होते हैं; क्लाउड से रीस्टोर करें',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CloudBackupPage(supabaseAvailable:supabaseAvailable,onRestore:onRestore)))),
   ]);
  }
 }
-class CoinWalletPage extends StatefulWidget{
+class RupeeWalletPage extends StatefulWidget{
  final bool supabaseAvailable;
- const CoinWalletPage({super.key,required this.supabaseAvailable});
- @override State<CoinWalletPage> createState()=>_CoinWalletPageState();
+ const RupeeWalletPage({super.key,required this.supabaseAvailable});
+ @override State<RupeeWalletPage> createState()=>_RupeeWalletPageState();
 }
-class _CoinWalletPageState extends State<CoinWalletPage>{
- bool loading=true,working=false;
- int balancePaise=0,rewardCoins=0;
+class _RupeeWalletPageState extends State<RupeeWalletPage>{
+ bool loading=true,working=false,subscriptionActive=false;
+ int balancePaise=0;
+ String activePlan='free';String? subscriptionExpiry,error,message;
+ List<Map<String,dynamic>> history=[];
+ @override void initState(){super.initState();_load();}
+ Future<void> _load()async{
+  final client=Supabase.instance.client;final user=client.auth.currentUser;
+  if(!widget.supabaseAvailable||user==null){if(mounted)setState(()=>loading=false);return;}
+  try{
+   final results=await Future.wait([
+    client.from('commerce_wallets').select('wallet_balance_paise').eq('user_id',user.id).maybeSingle(),
+    client.from('commerce_wallet_ledger').select('direction,amount_paise,entry_type,description,created_at').eq('user_id',user.id).order('created_at',ascending:false).limit(40),
+    client.from('ai_teacher_subscriptions').select('plan_tier,status,expires_at').eq('user_id',user.id).maybeSingle(),
+   ]);
+   if(!mounted)return;
+   final wallet=results[0] as Map<String,dynamic>?;
+   final transactions=results[1] as List;
+   final subscription=results[2] as Map<String,dynamic>?;
+   setState((){
+    balancePaise=(wallet?['wallet_balance_paise'] as num?)?.toInt()??0;
+    history=transactions.map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+    activePlan=subscription?['plan_tier']?.toString()??'free';
+    subscriptionActive=subscription?['status']=='active' && (DateTime.tryParse(subscription?['expires_at']?.toString()??'')?.isAfter(DateTime.now().toUtc())??false);
+    subscriptionExpiry=subscription?['expires_at']?.toString();
+    loading=false;error=null;
+   });
+  }catch(e){if(mounted)setState((){loading=false;error=e.toString();});}
+ }
+ Future<void> _buyPlan(String plan)async{
+  setState(()=>working=true);
+  try{
+   await Supabase.instance.client.rpc('purchase_ai_teacher_subscription',params:{'p_plan_tier':plan});
+   if(!mounted)return;
+   setState(()=>message='AI Teacher का $plan प्लान सफलतापूर्वक सक्रिय हो गया।');
+   await _load();
+  }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
+  finally{if(mounted)setState(()=>working=false);}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(
+  bottomNavigationBar:const BannerAdSlot(),appBar:AppBar(title:const Text('रुपये वाला वॉलेट')),
+  body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
+   if(!widget.supabaseAvailable||Supabase.instance.client.auth.currentUser==null)const Text('वॉलेट के लिए पहले लॉगिन करें।'),
+   if(error!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(error!,style:TextStyle(color:red))),
+   if(message!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(message!,style:TextStyle(color:green,fontWeight:FontWeight.w700))),
+   Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF24345B),Color(0xFF52628A)]),borderRadius:BorderRadius.circular(20)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('रुपये वाला वॉलेट',style:TextStyle(color:Colors.white70)),
+    const SizedBox(height:7),Text('₹${(balancePaise/100).toStringAsFixed(2)}',style:TextStyle(color:gold,fontSize:32,fontWeight:FontWeight.w900)),
+    const SizedBox(height:7),const Text('AI फोटो, AI वीडियो और AI Teacher सब्सक्रिप्शन के लिए बैलेंस।',style:TextStyle(color:Colors.white70,fontSize:12))
+   ])),
+   const SizedBox(height:12),
+   Card(color:surfaceColor,child:const ListTile(leading:Icon(Icons.add_card),title:Text('वॉलेट में पैसे जोड़ें'),subtitle:Text('पेमेंट गेटवे अभी कनेक्ट नहीं है। सुरक्षित पेमेंट वेरिफिकेशन जुड़ने के बाद टॉप-अप चालू होगा।'))),
+   const SizedBox(height:10),
+   Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('AI Teacher Monthly Plans',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+    const SizedBox(height:5),Text(subscriptionActive?'सक्रिय प्लान: ${activePlan.toUpperCase()} • समाप्ति: ${subscriptionExpiry??''}':'कोई पेड प्लान सक्रिय नहीं है। खरीदारी इसी रुपये वाले वॉलेट से होगी।',style:TextStyle(color:subscriptionActive?green:muted,fontSize:12,fontWeight:FontWeight.w700)),
+    const SizedBox(height:8),
+    for(final plan in const [('starter','Starter','₹349 / महीना','5 मिनट रोज़'),('premium','Premium','₹499 / महीना','10 मिनट रोज़'),('pro','Pro','₹999 / महीना','20 मिनट रोज़')])
+     Card(color:Colors.white,child:ListTile(
+      title:Text(plan.$2,style:const TextStyle(fontWeight:FontWeight.w900)),
+      subtitle:Text('${plan.$3} • ${plan.$4} केवल माइक दबाकर बोलने का समय'),
+      trailing:FilledButton(onPressed:working?null:()=>_buyPlan(plan.$1),child:const Text('चुनें')),
+     )),
+    Text('माइक छोड़ते ही टाइमर रुकता है। AI Teacher का जवाब सुनने का समय नहीं कटता। लिखकर सवाल-जवाब सभी प्लान में उपलब्ध हैं।',style:TextStyle(color:muted,fontSize:12)),
+   ])),
+   const SizedBox(height:14),Text('रुपये वाले वॉलेट की हिस्ट्री',style:TextStyle(color:navy,fontSize:17,fontWeight:FontWeight.w900)),
+   if(history.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('अभी कोई वॉलेट ट्रांजैक्शन नहीं है।')),
+   ...history.map((row){final credit=row['direction']=='credit';final amount=(row['amount_paise'] as num).toInt();final date=row['created_at']?.toString()??'';return Card(color:surfaceColor,child:ListTile(leading:Icon(credit?Icons.add_circle_outline:Icons.remove_circle_outline,color:credit?green:red),title:Text(row['description']?.toString()??row['entry_type'].toString()),subtitle:Text(date.replaceFirst('T',' ').substring(0,date.length>16?16:date.length)),trailing:Text('${credit?'+':'−'}₹${(amount/100).toStringAsFixed(2)}',style:TextStyle(color:credit?green:red,fontWeight:FontWeight.w900))));})
+  ])
+ );
+}
+class RewardReferralPage extends StatefulWidget{
+ final bool supabaseAvailable;
+ const RewardReferralPage({super.key,required this.supabaseAvailable});
+ @override State<RewardReferralPage> createState()=>_RewardReferralPageState();
+}
+class _RewardReferralPageState extends State<RewardReferralPage>{
+ bool loading=true,working=false,referralApplied=false;
+ int rewardCoins=0;
  String referralCode='';
- bool referralApplied=false,subscriptionActive=false;
- String activePlan='free';String? subscriptionExpiry;
  List<Map<String,dynamic>> history=[];
  final referralController=TextEditingController();
  String? error,message;
@@ -1394,25 +1411,19 @@ class _CoinWalletPageState extends State<CoinWalletPage>{
   if(!widget.supabaseAvailable||user==null){if(mounted)setState(()=>loading=false);return;}
   try{
    final results=await Future.wait([
-    client.from('commerce_wallets').select('wallet_balance_paise,reward_coin_balance').eq('user_id',user.id).maybeSingle(),
-    client.from('commerce_wallet_ledger').select('direction,amount_paise,entry_type,description,created_at').eq('user_id',user.id).order('created_at',ascending:false).limit(40),
+    client.from('reward_coin_wallets').select('balance').eq('user_id',user.id).maybeSingle(),
+    client.from('reward_coin_ledger').select('direction,amount,entry_type,description,created_at').eq('user_id',user.id).order('created_at',ascending:false).limit(40),
     client.from('commerce_profiles').select('referral_code,referred_by').eq('user_id',user.id).maybeSingle(),
-    client.from('ai_teacher_subscriptions').select('plan_tier,status,expires_at').eq('user_id',user.id).maybeSingle(),
    ]);
    if(!mounted)return;
    final wallet=results[0] as Map<String,dynamic>?;
    final transactions=results[1] as List;
    final profile=results[2] as Map<String,dynamic>?;
-   final subscription=results[3] as Map<String,dynamic>?;
    setState((){
-    balancePaise=(wallet?['wallet_balance_paise'] as num?)?.toInt()??0;
-    rewardCoins=(wallet?['reward_coin_balance'] as num?)?.toInt()??0;
+    rewardCoins=(wallet?['balance'] as num?)?.toInt()??0;
     history=transactions.map((e)=>Map<String,dynamic>.from(e as Map)).toList();
     referralCode=profile?['referral_code']?.toString()??'';
     referralApplied=profile?['referred_by']!=null;
-    activePlan=subscription?['plan_tier']?.toString()??'free';
-    subscriptionActive=subscription?['status']=='active' && (DateTime.tryParse(subscription?['expires_at']?.toString()??'')?.isAfter(DateTime.now().toUtc())??false);
-    subscriptionExpiry=subscription?['expires_at']?.toString();
     loading=false;error=null;
    });
   }catch(e){if(mounted)setState((){loading=false;error=e.toString();});}
@@ -1424,17 +1435,7 @@ class _CoinWalletPageState extends State<CoinWalletPage>{
   try{
    await Supabase.instance.client.rpc('apply_bharat_saathi_referral_code',params:{'p_referral_code':code});
    if(!mounted)return;
-   referralController.clear();setState(()=>message='रेफरल सफल! आपको 5 Reward Coins मिले। रेफर करने वाले को भी 5 कॉइन मिले।');
-   await _load();
-  }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
-  finally{if(mounted)setState(()=>working=false);}
- }
- Future<void> _buyPlan(String plan)async{
-  setState(()=>working=true);
-  try{
-   await Supabase.instance.client.rpc('purchase_ai_teacher_subscription',params:{'p_plan_tier':plan});
-   if(!mounted)return;
-   setState(()=>message='AI Teacher का $plan प्लान सफलतापूर्वक सक्रिय हो गया।');
+   referralController.clear();setState(()=>message='रेफरल सफल! दोनों अकाउंट में 5-5 Reward Coins जोड़े गए।');
    await _load();
   }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
   finally{if(mounted)setState(()=>working=false);}
@@ -1452,56 +1453,36 @@ class _CoinWalletPageState extends State<CoinWalletPage>{
   finally{if(mounted)setState(()=>working=false);}
  }
  @override Widget build(BuildContext context)=>Scaffold(
-  bottomNavigationBar:const BannerAdSlot(),appBar:AppBar(title:const Text('वॉलेट और रिवॉर्ड')),
+  bottomNavigationBar:const BannerAdSlot(),appBar:AppBar(title:const Text('Reward Coins और Refer & Earn')),
   body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
-   if(!widget.supabaseAvailable||Supabase.instance.client.auth.currentUser==null)const Text('वॉलेट के लिए पहले लॉगिन करें।'),
+   if(!widget.supabaseAvailable||Supabase.instance.client.auth.currentUser==null)const Text('Reward Coins के लिए पहले लॉगिन करें।'),
    if(error!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(error!,style:TextStyle(color:red))),
    if(message!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(message!,style:TextStyle(color:green,fontWeight:FontWeight.w700))),
-   Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF24345B),Color(0xFF52628A)]),borderRadius:BorderRadius.circular(20)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    const Text('आपका Bharat Saathi बैलेंस',style:TextStyle(color:Colors.white70)),
-    const SizedBox(height:7),Text('₹${(balancePaise/100).toStringAsFixed(2)}',style:TextStyle(color:gold,fontSize:32,fontWeight:FontWeight.w900)),
-    const SizedBox(height:7),const Text('AI फोटो, AI वीडियो और AI Teacher सब्सक्रिप्शन के लिए एक ही रुपये वाला वॉलेट।',style:TextStyle(color:Colors.white70,fontSize:12))
+   Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF4A347C),Color(0xFF8564B7)]),borderRadius:BorderRadius.circular(18)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('आपके Reward Coins',style:TextStyle(color:Colors.white70)),
+    const SizedBox(height:5),Text('$rewardCoins',style:TextStyle(color:gold,fontSize:32,fontWeight:FontWeight.w900)),
+    const Text('यह बैलेंस रुपये वाले वॉलेट से अलग है।',style:TextStyle(color:Colors.white70,fontSize:12)),
    ])),
    const SizedBox(height:12),
-   Card(color:surfaceColor,child:const ListTile(leading:Icon(Icons.add_card),title:Text('वॉलेट में पैसे जोड़ें'),subtitle:Text('पेमेंट गेटवे अभी कनेक्ट नहीं है। सुरक्षित पेमेंट वेरिफिकेशन जुड़ने के बाद टॉप-अप चालू होगा।'))),
-   const SizedBox(height:10),
-   Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    const Text('AI Teacher Monthly Plans',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-    const SizedBox(height:5),Text(subscriptionActive?'सक्रिय प्लान: ${activePlan.toUpperCase()} • समाप्ति: ${subscriptionExpiry??''}':'कोई पेड प्लान सक्रिय नहीं है। खरीदारी इसी रुपये वाले वॉलेट से होगी।',style:TextStyle(color:subscriptionActive?green:muted,fontSize:12,fontWeight:FontWeight.w700)),
-    const SizedBox(height:8),
-    for(final plan in const [
-      ('starter','Starter','₹349 / महीना','5 मिनट रोज़'),
-      ('premium','Premium','₹499 / महीना','10 मिनट रोज़'),
-      ('pro','Pro','₹999 / महीना','20 मिनट रोज़'),
-    ]) Card(color:Colors.white,child:ListTile(
-      title:Text(plan.$2,style:const TextStyle(fontWeight:FontWeight.w900)),
-      subtitle:Text('${plan.$3} • ${plan.$4} केवल माइक दबाकर बोलने का समय'),
-      trailing:FilledButton(onPressed:working?null:()=>_buyPlan(plan.$1),child:const Text('चुनें')),
-    )),
-    Text('माइक छोड़ते ही टाइमर रुकता है। AI Teacher का जवाब सुनने का समय नहीं कटता। लिखकर सवाल-जवाब सभी प्लान में उपलब्ध हैं।',style:TextStyle(color:muted,fontSize:12)),
-   ])),
-   const SizedBox(height:12),
-   Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    const Text('Reward Coins',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-    const SizedBox(height:4),Text('$rewardCoins कॉइन',style:TextStyle(fontSize:25,color:navy,fontWeight:FontWeight.w900)),
-    Text('100 Reward Coins = ₹10 वॉलेट बैलेंस',style:TextStyle(color:muted,fontSize:12)),
-    const SizedBox(height:9),FilledButton(onPressed:working||rewardCoins<100?null:_convertRewards,child:Text('कॉइन को रुपये में बदलें • ${(rewardCoins~/100)*100} कॉइन')),
-    const Divider(),
-    const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.ondemand_video),title:Text('Rewarded Ad'),subtitle:Text('एक पूरा rewarded ad = 1 Reward Coin। विज्ञापन का सर्वर-साइड सत्यापन जुड़ने के बाद कमाई चालू होगी।')),
-   ])),
+   Card(color:surfaceColor,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('Reward Coins को रुपये में बदलें',style:TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
+    const SizedBox(height:5),const Text('100 Reward Coins = ₹10. बदले गए रुपये आपके अलग INR वॉलेट में जमा होंगे।',style:TextStyle(fontSize:12)),
+    const SizedBox(height:8),FilledButton(onPressed:working||rewardCoins<100?null:_convertRewards,child:Text('₹${((rewardCoins~/100)*10)} में बदलें')),
+   ]))),
+   Card(color:surfaceColor,child:const ListTile(leading:Icon(Icons.ondemand_video),title:Text('Rewarded Ad'),subtitle:Text('एक पूरा rewarded ad = 1 Reward Coin। विज्ञापन का सर्वर-साइड सत्यापन जुड़ने के बाद ही कॉइन मिलेंगे।'))),
    const SizedBox(height:12),
    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('Refer & Earn',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-    const SizedBox(height:6),Text('आपके रेफरल से नया यूज़र जुड़कर कोड सफलतापूर्वक लागू करेगा, तो दोनों को 5-5 Reward Coins मिलेंगे।',style:TextStyle(color:muted,fontSize:12)),
+    const SizedBox(height:6),const Text('आपके रेफरल से नया यूज़र जुड़कर कोड सफलतापूर्वक लागू करेगा, तो दोनों को 5-5 Reward Coins मिलेंगे।',style:TextStyle(fontSize:12)),
     const SizedBox(height:10),Row(children:[Expanded(child:SelectableText(referralCode.isEmpty?'रेफरल कोड लोड नहीं हुआ':referralCode,style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:18))),IconButton(onPressed:referralCode.isEmpty?null:()=>Clipboard.setData(ClipboardData(text:referralCode)),icon:const Icon(Icons.copy))]),
     if(!referralApplied)...[
      TextField(controller:referralController,decoration:const InputDecoration(labelText:'किसी का रेफरल कोड डालें',border:OutlineInputBorder())),
      const SizedBox(height:8),FilledButton(onPressed:working?null:_applyReferral,child:const Text('रेफरल कोड लागू करें')),
     ]else Text('आपका रेफरल कोड पहले ही लागू हो चुका है।',style:TextStyle(color:green,fontWeight:FontWeight.w700)),
    ])),
-   const SizedBox(height:14),Text('वॉलेट हिस्ट्री',style:TextStyle(color:navy,fontSize:17,fontWeight:FontWeight.w900)),
-   if(history.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('अभी कोई वॉलेट ट्रांजैक्शन नहीं है।')),
-   ...history.map((row){final credit=row['direction']=='credit';final amount=(row['amount_paise'] as num).toInt();final date=row['created_at']?.toString()??'';return Card(color:surfaceColor,child:ListTile(leading:Icon(credit?Icons.add_circle_outline:Icons.remove_circle_outline,color:credit?green:red),title:Text(row['description']?.toString()??row['entry_type'].toString()),subtitle:Text(date.replaceFirst('T',' ').substring(0,date.length>16?16:date.length)),trailing:Text('${credit?'+':'−'}₹${(amount/100).toStringAsFixed(2)}',style:TextStyle(color:credit?green:red,fontWeight:FontWeight.w900))));})
+   const SizedBox(height:14),Text('Reward Coins की हिस्ट्री',style:TextStyle(color:navy,fontSize:17,fontWeight:FontWeight.w900)),
+   if(history.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('अभी कोई Reward Coin ट्रांजैक्शन नहीं है。')),
+   ...history.map((row){final credit=row['direction']=='credit';final amount=(row['amount'] as num).toInt();final date=row['created_at']?.toString()??'';return Card(color:surfaceColor,child:ListTile(leading:Icon(credit?Icons.add_circle_outline:Icons.remove_circle_outline,color:credit?green:red),title:Text(row['description']?.toString()??row['entry_type'].toString()),subtitle:Text(date.replaceFirst('T',' ').substring(0,date.length>16?16:date.length)),trailing:Text('${credit?'+':'−'}$amount',style:TextStyle(color:credit?green:red,fontWeight:FontWeight.w900))));})
   ])
  );
 }
