@@ -4,7 +4,7 @@ on:
     branches:
       - feature/family-friends-live-location
       - feature/ai-poster-calculator-soundbox
-      - feature/unified-rupee-wallet-rewards
+      - feature/unified-rupee-wallet-rewards # wallet, rewards and responsive UI test builds
   pull_request:
     branches:
       - main
