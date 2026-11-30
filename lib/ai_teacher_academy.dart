@@ -511,7 +511,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     return 'bs_ai_teacher_voice_' + userId + '_' + day;
   }
 
-  int get _voiceRemaining => (_voiceDailyLimitSeconds - _voiceUsedSeconds).clamp(0, _voiceDailyLimitSeconds);
+  int get _voiceRemaining => (_voiceDailyLimitSeconds - _voiceUsedSeconds).clamp(0, _voiceDailyLimitSeconds).toInt();
 
   String get _progressKey {
     final userId = _accountId;
@@ -867,7 +867,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
         await prefs.setString(_voicePendingSessionKey, sessionId);
         await Supabase.instance.client.rpc(
           'consume_ai_teacher_voice_seconds',
-          params: {'p_seconds': pending.clamp(1, 1200), 'p_session_id': sessionId},
+          params: {'p_seconds': pending.clamp(1, 1200).toInt(), 'p_session_id': sessionId},
         );
         await prefs.remove(_voicePendingKey);
         await prefs.remove(_voicePendingSessionKey);
@@ -878,8 +878,8 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       }
       final row = result.first as Map;
       final used = (row['used_seconds'] as num?)?.toInt() ?? 0;
-      await prefs.setInt(_voiceUsageKey, used.clamp(0, 1200));
-      if (mounted) setState(() { _voiceUsedSeconds = used.clamp(0, 1200); _voiceDailyLimitSeconds = ((row['daily_limit_seconds'] as num?)?.toInt() ?? 300).clamp(300, 1200); _voicePlanTier = row['plan_tier']?.toString() ?? 'free'; });
+      await prefs.setInt(_voiceUsageKey, used.clamp(0, 1200).toInt());
+      if (mounted) setState(() { _voiceUsedSeconds = used.clamp(0, 1200).toInt(); _voiceDailyLimitSeconds = ((row['daily_limit_seconds'] as num?)?.toInt() ?? 300).clamp(300, 1200).toInt(); _voicePlanTier = row['plan_tier']?.toString() ?? 'free'; });
       return true;
     } catch (_) {
       if (mounted) setState(() => _voiceMessage = 'वॉइस सीमा जाँचने के लिए इंटरनेट कनेक्शन जरूरी है।');
@@ -890,7 +890,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   Future<void> _loadVoiceUsage() async {
     final prefs = await SharedPreferences.getInstance();
     final used = prefs.getInt(_voiceUsageKey) ?? 0;
-    if (mounted) setState(() => _voiceUsedSeconds = used.clamp(0, 1200));
+    if (mounted) setState(() => _voiceUsedSeconds = used.clamp(0, 1200).toInt());
     await _refreshVoiceUsageFromServer();
   }
 
@@ -917,7 +917,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
         }
         final row = result.first as Map;
         updated = ((row['used_seconds'] as num?)?.toInt() ?? updated).clamp(0, _voiceDailyLimitSeconds).toInt();
-        _voiceDailyLimitSeconds = ((row['daily_limit_seconds'] as num?)?.toInt() ?? _voiceDailyLimitSeconds).clamp(300,1200);
+        _voiceDailyLimitSeconds = ((row['daily_limit_seconds'] as num?)?.toInt() ?? _voiceDailyLimitSeconds).clamp(300,1200).toInt();
         _voicePlanTier = row['plan_tier']?.toString() ?? _voicePlanTier;
         await prefs.setInt(_voiceUsageKey, updated);
         await prefs.remove(_voicePendingKey);
