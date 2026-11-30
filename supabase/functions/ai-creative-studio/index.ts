@@ -58,7 +58,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (!falKey) {
-    return json({ error: "AI image service is not configured. Please add FAL_KEY in Supabase Edge Function Secrets. No coins were charged." }, 503);
+    return json({ error: "AI image service is not configured. Please add FAL_KEY in Supabase Edge Function Secrets. No wallet balance was charged." }, 503);
   }
 
   const { data: quota, error: quotaError } = await admin.rpc("consume_bharat_saathi_wallet_credit", {
