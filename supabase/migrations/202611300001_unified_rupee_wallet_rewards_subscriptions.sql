@@ -199,7 +199,7 @@ grant execute on function public.apply_bharat_saathi_referral_code(text) to auth
 create or replace function public.credit_wallet_after_verified_payment(
   p_user_id uuid, p_provider text, p_provider_order_id text, p_amount_paise bigint
 ) returns bigint language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_balance bigint;
 begin
   if coalesce(current_setting('request.jwt.claims',true)::jsonb->>'role','') <> 'service_role' then
@@ -224,7 +224,7 @@ begin
     values(p_user_id,'topup','credit',p_amount_paise,p_provider_order_id,'Verified wallet top-up via '||p_provider);
   return v_balance;
 end;
-$;
+$$;
 revoke all on function public.credit_wallet_after_verified_payment(uuid,text,text,bigint) from public,anon,authenticated;
 grant execute on function public.credit_wallet_after_verified_payment(uuid,text,text,bigint) to service_role;
 
@@ -322,7 +322,7 @@ grant execute on function public.grant_rewarded_ad_coin(uuid,text) to service_ro
 create or replace function public.purchase_ai_teacher_subscription(p_plan_tier text)
 returns table(wallet_balance_paise bigint, plan_tier text, expires_at timestamptz)
 language plpgsql security definer set search_path = ''
-as $
+as $$
 declare
   v_user uuid:=auth.uid();
   v_price integer;
@@ -355,11 +355,11 @@ begin
     values(v_user,'ai_teacher_subscription','debit',v_price,v_order,'AI Teacher '||p_plan_tier||' monthly subscription');
   return query select v_wallet.wallet_balance_paise,p_plan_tier,v_expiry;
 end;
-$;
+$$;
 revoke all on function public.purchase_ai_teacher_subscription(text) from public,anon;
 grant execute on function public.purchase_ai_teacher_subscription(text) to authenticated;
 grant select on public.ai_teacher_subscriptions to service_role;
-grant all on public.commerce_wallet_ledger, public.reward_coin_ledger, public.ai_wallet_generation_charges, public.ai_teacher_subscriptions, public.wallet_payment_orders to service_role;
+grant all on public.commerce_wallet_ledger, public.reward_coin_ledger, public.reward_coin_wallets, public.ai_wallet_generation_charges, public.ai_teacher_subscriptions, public.wallet_payment_orders to service_role;
 
 -- Extend the existing daily voice quota to support Pro (20 minutes).
 do $$
