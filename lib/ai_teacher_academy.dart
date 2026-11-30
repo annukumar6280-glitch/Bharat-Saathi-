@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'ai_teacher_curriculum.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -1318,7 +1319,6 @@ class AnimatedTeacherAvatar extends StatelessWidget {
       height: 280,
       width: 230,
       child: ModelViewer(
-        key: ValueKey<String>('ai-teacher-$animation'),
         src: _modelUrl,
         alt: 'Animated 3D AI teacher character',
         backgroundColor: const Color(0x00000000),
