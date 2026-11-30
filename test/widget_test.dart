@@ -174,6 +174,7 @@ void main() {
   testWidgets('QR tools open and render QR generation and scanner action', (tester) async {
     await pumpDashboardPhone(tester);
     await tester.ensureVisible(find.text('QR Code Maker'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('QR Code Maker'));
     await tester.pumpAndSettle();
     expect(find.text('QR कोड बनाएँ'), findsOneWidget);
