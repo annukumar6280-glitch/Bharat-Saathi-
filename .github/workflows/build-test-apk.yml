@@ -10,6 +10,7 @@ on:
       - main
   workflow_dispatch:
 
+# Keep widget-test failures visible while still producing a debug APK for device checks.
 permissions:
   contents: read
 
