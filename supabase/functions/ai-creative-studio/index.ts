@@ -35,6 +35,7 @@ Deno.serve(async (req: Request) => {
   const generationType = body.generationType === "image" || body.generationType === "video"
     ? body.generationType
     : null;
+  const videoDuration = body.videoDuration === 10 ? 10 : 5;
   const admin = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -60,22 +61,23 @@ Deno.serve(async (req: Request) => {
     return json({ error: "AI image service is not configured. Please add FAL_KEY in Supabase Edge Function Secrets. No coins were charged." }, 503);
   }
 
-  const { data: quota, error: quotaError } = await admin.rpc("consume_ai_coin_credit", {
+  const { data: quota, error: quotaError } = await admin.rpc("consume_bharat_saathi_wallet_credit", {
     p_user_id: authData.user.id,
     p_generation_type: generationType,
+    p_video_duration: videoDuration,
   });
-  if (quotaError) return json({ error: "AI coin wallet service is temporarily unavailable." }, 503);
+  if (quotaError) return json({ error: "रुपये वाला वॉलेट अभी उपलब्ध नहीं है।" }, 503);
   if (!quota?.allowed) {
     return json({
-      error: "आपके इस महीने के मुफ्त फोटो पूरे हो गए हैं या वॉलेट में पर्याप्त कॉइन नहीं हैं।",
-      freeRemaining: quota?.freeRemaining ?? 0,
-      coinBalance: quota?.coinBalance ?? 0,
-      coinCost: quota?.coinCost ?? 5,
-      needsCoins: true,
+      error: "आपके वॉलेट में पर्याप्त बैलेंस नहीं है। कृपया पहले वॉलेट में राशि जोड़ें।",
+      walletBalancePaise: quota?.walletBalancePaise ?? 0,
+      costPaise: quota?.costPaise ?? (generationType === "image" ? 600 : videoDuration === 5 ? 5000 : 10000),
+      needsTopUp: true,
     }, 402);
   }
 
-  const source = String(quota.creditSource ?? "free");
+  const source = "wallet";
+  const chargeId = String(quota.chargeId);
   if (generationType === "video") {
     const model = imageBase64
       ? "fal-ai/kling-video/v2.5-turbo/pro/image-to-video"
@@ -83,7 +85,7 @@ Deno.serve(async (req: Request) => {
     try {
       const input: Record<string, unknown> = {
         prompt,
-        duration: "5",
+        duration: String(videoDuration),
         enable_safety_checker: true,
         negative_prompt: "blur, distort, flicker, low quality, watermark, unreadable text",
       };
@@ -105,6 +107,8 @@ Deno.serve(async (req: Request) => {
         request_id: queued.request_id,
         user_id: authData.user.id,
         credit_source: source,
+        wallet_charge_id: chargeId,
+        duration_seconds: videoDuration,
         status: "IN_QUEUE",
       });
       if (jobError) {
@@ -117,13 +121,13 @@ Deno.serve(async (req: Request) => {
       }
       return json({
         requestId: queued.request_id, model, status: "IN_QUEUE",
-        coinCost: quota.coinCost ?? 50, coinBalance: quota.coinBalance ?? 0,
+        costPaise: quota.costPaise ?? (videoDuration === 5 ? 5000 : 10000),
+        walletBalancePaise: quota.walletBalancePaise ?? 0,
+        durationSeconds: videoDuration,
         provider: "fal.ai",
       }, 202);
     } catch (error) {
-      await admin.rpc("refund_ai_coin_credit", {
-        p_user_id: authData.user.id, p_source: source, p_generation_type: "video",
-      });
+      await admin.rpc("refund_bharat_saathi_wallet_credit", { p_charge_id: chargeId });
       const message = error instanceof Error ? error.message : "Video generation could not be queued.";
       return json({ error: `AI वीडियो शुरू नहीं हो पाया: ${message}`, refund: true }, 502);
     }
@@ -185,19 +189,14 @@ Deno.serve(async (req: Request) => {
     return json({
       imageBase64: encodeBase64(new Uint8Array(imageBuffer)),
       mimeType: imageResponse.headers.get("content-type")?.split(";")[0] ?? "image/png",
-      freeRemaining: quota.freeRemaining ?? 0,
-      coinBalance: quota.coinBalance ?? 0,
-      coinCost: quota.coinCost ?? 0,
+      walletBalancePaise: quota.walletBalancePaise ?? 0,
+      costPaise: quota.costPaise ?? 600,
       creditSource: source,
       provider: "fal.ai",
       model: imageBase64 ? "fal-ai/flux-2/flash/edit" : "fal-ai/flux/schnell",
     }, 200);
   } catch (error) {
-    await admin.rpc("refund_ai_coin_credit", {
-      p_user_id: authData.user.id,
-      p_source: source,
-      p_generation_type: generationType,
-    });
+    await admin.rpc("refund_bharat_saathi_wallet_credit", { p_charge_id: chargeId });
     const message = error instanceof Error ? error.message : "Image generation failed.";
     return json({
       error: `AI फोटो नहीं बन पाई: ${message}`,
@@ -224,7 +223,7 @@ async function videoStatus(
     return json({ error: "Invalid video request reference." }, 400);
   }
   const { data: job, error: jobError } = await admin.from("ai_video_jobs")
-    .select("request_id,user_id,credit_source,status,refunded_at")
+    .select("request_id,user_id,credit_source,status,refunded_at,wallet_charge_id,duration_seconds")
     .eq("request_id", requestId).eq("user_id", userId).maybeSingle();
   if (jobError || !job) return json({ error: "Video request not found." }, 404);
   try {
@@ -246,7 +245,9 @@ async function videoStatus(
       }
       await admin.from("ai_video_jobs").update({ status: "COMPLETED" })
         .eq("request_id", requestId).eq("user_id", userId);
-      return json({ status: "COMPLETED", videoUrl: result.video.url, contentType: result.video.content_type ?? "video/mp4" });
+      const { data: wallet } = await admin.from("commerce_wallets").select("wallet_balance_paise").eq("user_id", userId).maybeSingle();
+      return json({ status: "COMPLETED", videoUrl: result.video.url, contentType: result.video.content_type ?? "video/mp4",
+        walletBalancePaise: wallet?.wallet_balance_paise ?? null, costPaise: job.duration_seconds === 10 ? 10000 : 5000 });
     }
     if (status === "FAILED" || status === "CANCELLED") {
       const { error: refundError } = await admin.rpc("refund_ai_video_job", {
@@ -254,7 +255,7 @@ async function videoStatus(
         p_user_id: userId,
       });
       if (refundError) throw new Error("वीडियो असफल हुआ, लेकिन कॉइन रिफंड पूरा नहीं हो पाया। सपोर्ट से संपर्क करें।");
-      return json({ status: "FAILED", error: "वीडियो नहीं बन पाया। आपके कॉइन वापस कर दिए गए हैं।" });
+      return json({ status: "FAILED", error: "वीडियो नहीं बन पाया। खर्च की गई राशि वॉलेट में वापस कर दी गई है।" });
     }
     const normalized = status === "IN_QUEUE" ? "IN_QUEUE" : "IN_PROGRESS";
     await admin.from("ai_video_jobs").update({ status: normalized })
