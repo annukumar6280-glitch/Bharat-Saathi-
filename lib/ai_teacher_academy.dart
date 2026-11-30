@@ -333,7 +333,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   }
   Future<void> _deleteNotebookEntry(Map<String,dynamic> e) async {
     final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('नोट डिलीट करें?'),content:const Text('सवाल और जवाब नोटबुक से हट जाएगा।'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('रद्द करें')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('डिलीट करें'))]));
-    if(yes!=true)return;setState(()=>{_notebookEntries.remove(e);_selectedNotebookIndex=_selectedNotebookIndex.clamp(0,math.max(0,_notebookEntries.length-1));});await _persistNotebook();
+    if(yes!=true)return;setState(() { _notebookEntries.remove(e); _selectedNotebookIndex=_selectedNotebookIndex.clamp(0,math.max(0,_notebookEntries.length-1)); });await _persistNotebook();
   }
   Future<void> _readNotebookEntry(Map<String,dynamic> e) async => _speakText('सवाल। ${e['question']??''}। जवाब। ${e['answer']??''}');
   Future<void> _chooseQuestionPhoto() async {
@@ -408,20 +408,20 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
           const Text('आप क्या सीखना चाहते हैं?'),
           DropdownButtonFormField<String>(initialValue:selectedPath,isExpanded:true,decoration:const InputDecoration(border:OutlineInputBorder(),labelText:'सीखने का रास्ता'),
             items:const [DropdownMenuItem(value:'school',child:Text('स्कूल की पढ़ाई')),DropdownMenuItem(value:'skills',child:Text('स्किल / दूसरी जानकारी'))],
-            onChanged:(v)=>setDialogState(()=>{selectedPath=v??'school';selectedClass='';goals.clear();})),
+            onChanged:(v)=>setDialogState(() { selectedPath=v??'school'; selectedClass=''; goals.clear(); })),
           const SizedBox(height: 12),
           TextField(controller:nameController,decoration:const InputDecoration(labelText:'आपका नाम',border:OutlineInputBorder())),
           if(selectedPath=='school') ...[
             const SizedBox(height:12),
             DropdownButtonFormField<String>(initialValue:selectedClass.isEmpty?null:selectedClass,isExpanded:true,decoration:const InputDecoration(labelText:'कक्षा चुनें',border:OutlineInputBorder()),
               items:_classOptions.where((v)=>v.startsWith('कक्षा ')).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
-              onChanged:(v)=>setDialogState(()=>{selectedClass=v??'';goals.clear();})),
+              onChanged:(v)=>setDialogState(() { selectedClass=v??''; goals.clear(); })),
           ],
           const SizedBox(height:12),
           Text(selectedPath=='school'?'कक्षा के विषय':'सीखने की स्किल',style:const TextStyle(fontWeight:FontWeight.w700)),
           if(selectedPath=='school'&&selectedClass.isEmpty)
             const Padding(padding:EdgeInsets.all(12),child:Text('पहले कक्षा चुनें, फिर उसी कक्षा के विषय दिखेंगे।'))
-          else ..._availableLearningOptions(selectedClass).map((goal)=>CheckboxListTile(contentPadding:EdgeInsets.zero,dense:true,value:goals.contains(goal),title:Text(goal),controlAffinity:ListTileControlAffinity.leading,onChanged:(v)=>setDialogState(()=>{if(v==true){goals.add(goal);}else{goals.remove(goal);}}))),
+          else ..._availableLearningOptions(selectedClass).map((goal)=>CheckboxListTile(contentPadding:EdgeInsets.zero,dense:true,value:goals.contains(goal),title:Text(goal),controlAffinity:ListTileControlAffinity.leading,onChanged:(v)=>setDialogState(() { if(v==true){goals.add(goal);}else{goals.remove(goal);} }))),
           TextField(controller:otherController,decoration:InputDecoration(labelText:selectedPath=='school'?'दूसरा स्कूल विषय':'दूसरी स्किल',hintText:selectedPath=='school'?'जैसे विज्ञान, संस्कृत':'जैसे इलेक्ट्रॉनिक्स, नेटवर्किंग',border:const OutlineInputBorder())),
         ]))),
         actions:[
@@ -994,7 +994,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       final chunks=text.replaceAll(RegExp(r'([.!?।])\\s*'),r'$1\n').split('\n').map((v)=>v.trim()).where((v)=>v.isNotEmpty);
       for(final chunk in chunks){if(!mounted)break;await _tts.speak(chunk);await Future<void>.delayed(const Duration(milliseconds:180));}
       if(mounted)setState(()=>_speaking=false);
-    }catch(_){if(mounted)setState(()=>{_speaking=false;_voiceMessage='इस फोन में चुनी गई भाषा की आवाज़ उपलब्ध नहीं है।'});}
+    }catch(_){if(mounted)setState(() { _speaking=false; _voiceMessage='इस फोन में चुनी गई भाषा की आवाज़ उपलब्ध नहीं है।'; });}
   }
 
   Future<void> _stopSpeech() async {
@@ -1119,12 +1119,12 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
             const SizedBox(height:10),
             DropdownButtonFormField<String>(initialValue:_learningGoals.contains(_topic)?_topic:(_learningGoals.isNotEmpty?_learningGoals.first:null),isExpanded:true,decoration:const InputDecoration(labelText:'विषय / स्किल',border:OutlineInputBorder()),
               items:_learningGoals.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
-              onChanged:(v){if(v==null)return;final mapped=v=='कंप्यूटर'||v=='डिजिटल स्किल'||v=='कोडिंग और प्रोग्रामिंग'?'Computer & Digital Skills':v=='सामान्य ज्ञान'?'Maths & General Knowledge':v=='बिजनेस और उद्यमिता'?'Business Skills':v;final ps=_courseParts[mapped]??const[];setState(()=>{_topic=mapped;_part=ps.isNotEmpty?ps.first.title:'आपकी पसंद का विषय';_lesson=ps.isNotEmpty?ps.first.lessons.first:'$mapped की शुरुआत से पढ़ाई';_answer=null;});}),
+              onChanged:(v){if(v==null)return;final mapped=v=='कंप्यूटर'||v=='डिजिटल स्किल'||v=='कोडिंग और प्रोग्रामिंग'?'Computer & Digital Skills':v=='सामान्य ज्ञान'?'Maths & General Knowledge':v=='बिजनेस और उद्यमिता'?'Business Skills':v;final ps=_courseParts[mapped]??const[];setState(() { _topic=mapped; _part=ps.isNotEmpty?ps.first.title:'आपकी पसंद का विषय'; _lesson=ps.isNotEmpty?ps.first.lessons.first:'$mapped की शुरुआत से पढ़ाई'; _answer=null; });}),
             ),
             const SizedBox(height:8),
-            DropdownButtonFormField<String>(initialValue:_selectedParts.any((p)=>p.title==_part)?_part:_selectedParts.first.title,isExpanded:true,decoration:const InputDecoration(labelText:'लेवल / भाग',border:OutlineInputBorder()),items:_selectedParts.map((p)=>DropdownMenuItem(value:p.title,child:Text(p.title))).toList(),onChanged:(v){if(v!=null)setState(()=>{_part=v;_lesson=_selectedParts.firstWhere((p)=>p.title==v).lessons.first;_answer=null;});}),
+            DropdownButtonFormField<String>(initialValue:_selectedParts.any((p)=>p.title==_part)?_part:_selectedParts.first.title,isExpanded:true,decoration:const InputDecoration(labelText:'लेवल / भाग',border:OutlineInputBorder()),items:_selectedParts.map((p)=>DropdownMenuItem(value:p.title,child:Text(p.title))).toList(),onChanged:(v){if(v!=null)setState(() { _part=v; _lesson=_selectedParts.firstWhere((p)=>p.title==v).lessons.first; _answer=null; });}),
             const SizedBox(height:8),
-            DropdownButtonFormField<String>(initialValue:_selectedPart.lessons.contains(_lesson)?_lesson:_selectedPart.lessons.first,isExpanded:true,decoration:const InputDecoration(labelText:'लेसन चुनें',border:OutlineInputBorder()),items:_selectedPart.lessons.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>{_lesson=v??_lesson;_answer=null;})),
+            DropdownButtonFormField<String>(initialValue:_selectedPart.lessons.contains(_lesson)?_lesson:_selectedPart.lessons.first,isExpanded:true,decoration:const InputDecoration(labelText:'लेसन चुनें',border:OutlineInputBorder()),items:_selectedPart.lessons.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v) => setState(() { _lesson=v??_lesson; _answer=null; })),
             const SizedBox(height:8),
             Text('लेसन टेस्ट: ${_completedQuizzes.contains(_topic+'::'+_part+'::'+_lesson)?'पूरा':'बाकी'} • पूरे लेसन: ${_completedQuizzes.length}',style:const TextStyle(color:Colors.blueGrey,fontSize:12,fontWeight:FontWeight.w700)),
             const SizedBox(height:8),
