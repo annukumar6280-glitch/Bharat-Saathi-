@@ -4,6 +4,7 @@ on:
     branches:
       - feature/family-friends-live-location
       - feature/ai-poster-calculator-soundbox
+      - feature/unified-rupee-wallet-rewards
   pull_request:
     branches:
       - main
