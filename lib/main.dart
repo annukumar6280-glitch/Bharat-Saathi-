@@ -529,6 +529,21 @@ class Dashboard extends StatelessWidget {
                   english ? 'Your daily business at a glance' : 'आपके रोज़ के कारोबार का साफ़ और आसान हिसाब',
                   style: const TextStyle(color: Color(0xFF69738D), fontSize: 12, fontWeight: FontWeight.w600),
                 ),
+                const SizedBox(height: 7),
+                FutureBuilder<Map<String,dynamic>?>(
+                  future: Supabase.instance.client.auth.currentUser == null
+                    ? Future.value(null)
+                    : Supabase.instance.client.from('commerce_wallets').select('wallet_balance_paise').eq('user_id',Supabase.instance.client.auth.currentUser!.id).maybeSingle(),
+                  builder: (context,snapshot) {
+                    final paise=(snapshot.data?['wallet_balance_paise'] as num?)?.toInt()??0;
+                    return Row(children:[
+                      const Icon(Icons.account_balance_wallet_outlined,size:16,color:Color(0xFF16864B)),
+                      const SizedBox(width:5),
+                      Text(snapshot.connectionState==ConnectionState.waiting?'वॉलेट बैलेंस लोड हो रहा है':'वॉलेट बैलेंस: ₹${(paise/100).toStringAsFixed(2)}',
+                        style:const TextStyle(color:Color(0xFF16864B),fontSize:13,fontWeight:FontWeight.w900)),
+                    ]);
+                  },
+                ),
               ])),
             ]),
           ),
@@ -1324,7 +1339,7 @@ class ProfilePage extends StatelessWidget{
    setting(Icons.lock_outline,english?'Account & Security':'अकाउंट और सुरक्षा',english?'Login or create your account':'लॉगिन करें या नया अकाउंट रजिस्टर करें',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AuthPage(supabaseAvailable:supabaseAvailable)))),
    setting(Icons.privacy_tip_outlined,english?'Privacy Policy':'प्राइवेसी पॉलिसी',english?'How Bharat Saathi handles your data':'आपका डेटा कैसे उपयोग होता है',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const PrivacyPolicyPage(english:false)))),
    Card(color:surfaceColor,child:ListTile(leading:Icon(Icons.language),title:Text('भाषा / Language'),trailing:DropdownButton<bool>(value:english,items:const[DropdownMenuItem(value:false,child:Text('हिंदी')),DropdownMenuItem(value:true,child:Text('English'))],onChanged:(v){if(v!=null)onLanguage(v);}))),
-   setting(Icons.account_balance_wallet_outlined,english?'Coin Wallet':'कॉइन वॉलेट',english?'Balance and history for AI photo/video credits':'AI फोटो और वीडियो के कॉइन का बैलेंस और हिस्ट्री',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CoinWalletPage(supabaseAvailable:supabaseAvailable)))),
+   setting(Icons.account_balance_wallet_outlined,english?'Wallet & Rewards':'वॉलेट और रिवॉर्ड',english?'INR balance, Reward Coins and referral rewards':'रुपये का बैलेंस, रिवॉर्ड कॉइन और रेफरल',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CoinWalletPage(supabaseAvailable:supabaseAvailable)))),
     setting(Icons.sync,english?'Connected Khata':'लिंक किया हुआ खाता',english?'Shared shopkeeper and customer ledger':'दुकानदार और ग्राहक का साझा खाता',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LinkedKhataPage(supabaseAvailable:supabaseAvailable)))),
    setting(Icons.help_outline,english?'Help Centre':'सहायता केंद्र','WhatsApp: 6283398317',()=>launchUrl(Uri.parse('https://wa.me/916283398317?text='+Uri.encodeComponent('नमस्ते Bharat Saathi सहायता केंद्र')),mode:LaunchMode.externalApplication)),
    setting(Icons.cloud_sync,english?'Automatic cloud sync':'ऑटोमैटिक क्लाउड सिंक',english?'Records sync automatically; restore from cloud':'रिकॉर्ड अपने-आप सिंक होते हैं; क्लाउड से रीस्टोर करें',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CloudBackupPage(supabaseAvailable:supabaseAvailable,onRestore:onRestore)))),
@@ -1337,43 +1352,97 @@ class CoinWalletPage extends StatefulWidget{
  @override State<CoinWalletPage> createState()=>_CoinWalletPageState();
 }
 class _CoinWalletPageState extends State<CoinWalletPage>{
- bool loading=true;int balance=0;List<Map<String,dynamic>> history=[];String? error;
+ bool loading=true,working=false;
+ int balancePaise=0,rewardCoins=0;
+ String referralCode='';
+ bool referralApplied=false;
+ List<Map<String,dynamic>> history=[];
+ final referralController=TextEditingController();
+ String? error,message;
  @override void initState(){super.initState();_load();}
+ @override void dispose(){referralController.dispose();super.dispose();}
  Future<void> _load()async{
   final client=Supabase.instance.client;final user=client.auth.currentUser;
   if(!widget.supabaseAvailable||user==null){if(mounted)setState(()=>loading=false);return;}
   try{
    final results=await Future.wait([
-    client.from('ai_coin_wallets').select('balance').eq('user_id',user.id).maybeSingle(),
-    client.from('ai_coin_transactions').select('direction,amount,reason,description,created_at').eq('user_id',user.id).order('created_at',ascending:false).limit(40),
+    client.from('commerce_wallets').select('wallet_balance_paise,reward_coin_balance').eq('user_id',user.id).maybeSingle(),
+    client.from('commerce_wallet_ledger').select('direction,amount_paise,entry_type,description,created_at').eq('user_id',user.id).order('created_at',ascending:false).limit(40),
+    client.from('commerce_profiles').select('referral_code,referred_by').eq('user_id',user.id).maybeSingle(),
    ]);
    if(!mounted)return;
-   setState(() {
-    final wallet=results[0] as Map<String,dynamic>?;
-    final transactions=results[1] as List;
-    balance=(wallet?['balance'] as num?)?.toInt()??0;
+   final wallet=results[0] as Map<String,dynamic>?;
+   final transactions=results[1] as List;
+   final profile=results[2] as Map<String,dynamic>?;
+   setState((){
+    balancePaise=(wallet?['wallet_balance_paise'] as num?)?.toInt()??0;
+    rewardCoins=(wallet?['reward_coin_balance'] as num?)?.toInt()??0;
     history=transactions.map((e)=>Map<String,dynamic>.from(e as Map)).toList();
+    referralCode=profile?['referral_code']?.toString()??'';
+    referralApplied=profile?['referred_by']!=null;
     loading=false;error=null;
    });
   }catch(e){if(mounted)setState((){loading=false;error=e.toString();});}
  }
-
+ Future<void> _applyReferral()async{
+  final code=referralController.text.trim();
+  if(code.isEmpty){setState(()=>error='रेफरल कोड लिखें।');return;}
+  setState(()=>working=true);
+  try{
+   await Supabase.instance.client.rpc('apply_bharat_saathi_referral_code',params:{'p_referral_code':code});
+   if(!mounted)return;
+   referralController.clear();setState(()=>message='रेफरल सफल! आपको 5 Reward Coins मिले। रेफर करने वाले को भी 5 कॉइन मिले।');
+   await _load();
+  }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
+  finally{if(mounted)setState(()=>working=false);}
+ }
+ Future<void> _convertRewards()async{
+  final coins=(rewardCoins~/100)*100;
+  if(coins<100){setState(()=>error='कन्वर्ट करने के लिए कम-से-कम 100 Reward Coins चाहिए।');return;}
+  setState(()=>working=true);
+  try{
+   await Supabase.instance.client.rpc('convert_reward_coins_to_wallet',params:{'p_coins':coins});
+   if(!mounted)return;
+   setState(()=>message='$coins Reward Coins रुपये वाले वॉलेट में बदल दिए गए।');
+   await _load();
+  }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
+  finally{if(mounted)setState(()=>working=false);}
+ }
  @override Widget build(BuildContext context)=>Scaffold(
-  bottomNavigationBar:const BannerAdSlot(),appBar:AppBar(title:const Text('Coin Wallet')),
+  bottomNavigationBar:const BannerAdSlot(),appBar:AppBar(title:const Text('वॉलेट और रिवॉर्ड')),
   body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
-   if(!widget.supabaseAvailable||Supabase.instance.client.auth.currentUser==null)const Text('Coin Wallet के लिए पहले लॉगिन करें।'),
-   if(error!=null)Text('वॉलेट लोड नहीं हुआ: $error',style:TextStyle(color:red)),
+   if(!widget.supabaseAvailable||Supabase.instance.client.auth.currentUser==null)const Text('वॉलेट के लिए पहले लॉगिन करें।'),
+   if(error!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(error!,style:TextStyle(color:red))),
+   if(message!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(message!,style:TextStyle(color:green,fontWeight:FontWeight.w700))),
    Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF24345B),Color(0xFF52628A)]),borderRadius:BorderRadius.circular(20)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    const Text('आपका Coin Balance',style:TextStyle(color:Colors.white70)),const SizedBox(height:7),
-    Text('$balance Coins',style:TextStyle(color:gold,fontSize:30,fontWeight:FontWeight.w900)),
-    const SizedBox(height:8),const Text('एक ही वॉलेट से AI फोटो और AI वीडियो के कॉइन इस्तेमाल होंगे।',style:TextStyle(color:Colors.white70,fontSize:12))
+    const Text('आपका Bharat Saathi बैलेंस',style:TextStyle(color:Colors.white70)),
+    const SizedBox(height:7),Text('₹${(balancePaise/100).toStringAsFixed(2)}',style:TextStyle(color:gold,fontSize:32,fontWeight:FontWeight.w900)),
+    const SizedBox(height:7),const Text('AI फोटो, AI वीडियो और AI Teacher सब्सक्रिप्शन के लिए एक ही रुपये वाला वॉलेट।',style:TextStyle(color:Colors.white70,fontSize:12))
    ])),
    const SizedBox(height:12),
-   Card(color:surfaceColor,child:const ListTile(leading:Icon(Icons.ondemand_video),title:Text('विज्ञापन देखकर कॉइन कमाएँ'),subtitle:Text('Rewarded Ad की सर्वर-साइड पुष्टि जोड़ने के बाद यह विकल्प चालू होगा।'))),
-   Card(color:surfaceColor,child:const ListTile(leading:Icon(Icons.shopping_cart_outlined),title:Text('कॉइन खरीदें'),subtitle:Text('पेमेंट गेटवे जुड़ने के बाद कॉइन पैक खरीद सकेंगे।'))),
-   const SizedBox(height:12),Text('कॉइन हिस्ट्री',style:TextStyle(color:navy,fontSize:17,fontWeight:FontWeight.w900)),
-   if(history.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('अभी कोई कॉइन ट्रांजैक्शन नहीं है।')),
-   ...history.map((row){final credit=row['direction']=='credit';final amount=(row['amount'] as num).toInt();return Card(color:surfaceColor,child:ListTile(leading:Icon(credit?Icons.add_circle_outline:Icons.remove_circle_outline,color:credit?green:red),title:Text(row['description']?.toString()??row['reason'].toString()),subtitle:Text((row['created_at']?.toString()??'').replaceFirst('T',' ').substring(0,(row['created_at']?.toString()??'').length>16?16:(row['created_at']?.toString()??'').length)),trailing:Text((credit?'+':'−')+amount.toString(),style:TextStyle(color:credit?green:red,fontWeight:FontWeight.w900))));})
+   Card(color:surfaceColor,child:const ListTile(leading:Icon(Icons.add_card),title:Text('वॉलेट में पैसे जोड़ें'),subtitle:Text('पेमेंट गेटवे अभी कनेक्ट नहीं है। सुरक्षित पेमेंट वेरिफिकेशन जुड़ने के बाद टॉप-अप चालू होगा।'))),
+   const SizedBox(height:10),
+   Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('Reward Coins',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+    const SizedBox(height:4),Text('$rewardCoins कॉइन',style:TextStyle(fontSize:25,color:navy,fontWeight:FontWeight.w900)),
+    const Text('100 Reward Coins = ₹10 वॉलेट बैलेंस',style:TextStyle(color:muted,fontSize:12)),
+    const SizedBox(height:9),FilledButton(onPressed:working||rewardCoins<100?null:_convertRewards,child:Text('कॉइन को रुपये में बदलें • ${(rewardCoins~/100)*100} कॉइन')),
+    const Divider(),
+    const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.ondemand_video),title:Text('Rewarded Ad'),subtitle:Text('एक पूरा rewarded ad = 1 Reward Coin। विज्ञापन का सर्वर-साइड सत्यापन जुड़ने के बाद कमाई चालू होगी।')),
+   ])),
+   const SizedBox(height:12),
+   Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('Refer & Earn',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+    const SizedBox(height:6),const Text('आपके रेफरल से नया यूज़र जुड़कर कोड सफलतापूर्वक लागू करेगा, तो दोनों को 5-5 Reward Coins मिलेंगे।',style:TextStyle(color:muted,fontSize:12)),
+    const SizedBox(height:10),Row(children:[Expanded(child:SelectableText(referralCode.isEmpty?'रेफरल कोड लोड नहीं हुआ':referralCode,style:TextStyle(color:navy,fontWeight:FontWeight.w900,fontSize:18))),IconButton(onPressed:referralCode.isEmpty?null:()=>Clipboard.setData(ClipboardData(text:referralCode)),icon:const Icon(Icons.copy))]),
+    if(!referralApplied)...[
+     TextField(controller:referralController,decoration:const InputDecoration(labelText:'किसी का रेफरल कोड डालें',border:OutlineInputBorder())),
+     const SizedBox(height:8),FilledButton(onPressed:working?_applyReferral:null,child:const Text('रेफरल कोड लागू करें')),
+    ]else const Text('आपका रेफरल कोड पहले ही लागू हो चुका है।',style:TextStyle(color:green,fontWeight:FontWeight.w700)),
+   ])),
+   const SizedBox(height:14),Text('वॉलेट हिस्ट्री',style:TextStyle(color:navy,fontSize:17,fontWeight:FontWeight.w900)),
+   if(history.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('अभी कोई वॉलेट ट्रांजैक्शन नहीं है।')),
+   ...history.map((row){final credit=row['direction']=='credit';final amount=(row['amount_paise'] as num).toInt();final date=row['created_at']?.toString()??'';return Card(color:surfaceColor,child:ListTile(leading:Icon(credit?Icons.add_circle_outline:Icons.remove_circle_outline,color:credit?green:red),title:Text(row['description']?.toString()??row['entry_type'].toString()),subtitle:Text(date.replaceFirst('T',' ').substring(0,date.length>16?16:date.length)),trailing:Text('${credit?'+':'−'}₹${(amount/100).toStringAsFixed(2)}',style:TextStyle(color:credit?green:red,fontWeight:FontWeight.w900))));})
   ])
  );
 }
