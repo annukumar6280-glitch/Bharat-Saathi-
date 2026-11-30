@@ -538,12 +538,27 @@ class Dashboard extends StatelessWidget {
                     : Supabase.instance.client.from('commerce_wallets').select('wallet_balance_paise').eq('user_id',Supabase.instance.client.auth.currentUser!.id).maybeSingle(),
                   builder: (context,snapshot) {
                     final paise=(snapshot.data?['wallet_balance_paise'] as num?)?.toInt()??0;
-                    return Row(children:[
-                      const Icon(Icons.account_balance_wallet_outlined,size:16,color:Color(0xFF16864B)),
-                      const SizedBox(width:5),
-                      Text(snapshot.connectionState==ConnectionState.waiting?'वॉलेट बैलेंस लोड हो रहा है':'वॉलेट बैलेंस: ₹${(paise/100).toStringAsFixed(2)}',
-                        style:const TextStyle(color:Color(0xFF16864B),fontSize:13,fontWeight:FontWeight.w900)),
-                    ]);
+                    return Row(
+                      children: [
+                        const Icon(Icons.account_balance_wallet_outlined, size: 16, color: Color(0xFF16864B)),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            snapshot.connectionState == ConnectionState.waiting
+                                ? 'वॉलेट बैलेंस लोड हो रहा है'
+                                : 'वॉलेट बैलेंस: ₹${(paise / 100).toStringAsFixed(2)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            softWrap: false,
+                            style: const TextStyle(
+                              color: Color(0xFF16864B),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
                   },
                 ),
               ])),
