@@ -344,6 +344,12 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       'isPinned': false,
       'noteId': DateTime.now().microsecondsSinceEpoch.toString(),
     };
+    if (_notebookEntries.length >= 100 && _notebookEntries.every((item) => item['isPinned'] == true)) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('आपकी सभी 100 नोट जगहें सेव हैं। नया नोट रखने से पहले कोई पुराना नोट हटाएँ या अनपिन करें।')),
+      );
+      return;
+    }
     final firstUnpinned = _notebookEntries.indexWhere((item) => item['isPinned'] != true);
     final insertAt = firstUnpinned < 0 ? _notebookEntries.length : firstUnpinned;
     _notebookEntries.insert(insertAt, entry);
