@@ -2,8 +2,20 @@
 -- All balances are server-controlled; clients may only read their own rows and redeem earned reward coins.
 
 alter table public.commerce_wallets
-  add column if not exists wallet_balance_paise bigint not null default 0 check (wallet_balance_paise >= 0),
-  add column if not exists reward_coin_balance integer not null default 0 check (reward_coin_balance >= 0);
+  add column if not exists wallet_balance_paise bigint not null default 0 check (wallet_balance_paise >= 0);
+
+-- Reward Coins are a separate balance and never live in the INR wallet table.
+create table if not exists public.reward_coin_wallets (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  balance integer not null default 0 check (balance >= 0),
+  updated_at timestamptz not null default now()
+);
+alter table public.reward_coin_wallets enable row level security;
+drop policy if exists "Users read own reward coin wallet" on public.reward_coin_wallets;
+create policy "Users read own reward coin wallet" on public.reward_coin_wallets
+  for select to authenticated using ((select auth.uid())=user_id);
+revoke all on public.reward_coin_wallets from anon, authenticated;
+grant select on public.reward_coin_wallets to authenticated;
 
 create table if not exists public.commerce_wallet_ledger (
   id uuid primary key default gen_random_uuid(),
@@ -94,6 +106,7 @@ create table if not exists public.ai_teacher_subscriptions (
 
 alter table public.commerce_wallet_ledger enable row level security;
 alter table public.reward_coin_ledger enable row level security;
+alter table public.reward_coin_wallets enable row level security;
 alter table public.ai_wallet_generation_charges enable row level security;
 alter table public.ai_teacher_subscriptions enable row level security;
 
@@ -110,8 +123,8 @@ drop policy if exists "Users read own AI Teacher subscription" on public.ai_teac
 create policy "Users read own AI Teacher subscription" on public.ai_teacher_subscriptions
   for select to authenticated using ((select auth.uid())=user_id);
 
-revoke all on public.commerce_wallet_ledger, public.reward_coin_ledger, public.ai_wallet_generation_charges from anon, authenticated;
-grant select on public.commerce_wallet_ledger, public.reward_coin_ledger, public.ai_wallet_generation_charges to authenticated;
+revoke all on public.commerce_wallet_ledger, public.reward_coin_ledger, public.ai_wallet_generation_charges, public.reward_coin_wallets from anon, authenticated;
+grant select on public.commerce_wallet_ledger, public.reward_coin_ledger, public.ai_wallet_generation_charges, public.reward_coin_wallets to authenticated;
 revoke all on public.ai_teacher_subscriptions from anon, authenticated;
 grant select on public.ai_teacher_subscriptions to authenticated;
 grant select on public.commerce_wallets to authenticated;
@@ -120,21 +133,21 @@ create or replace function public.convert_reward_coins_to_wallet(p_coins integer
 returns table(reward_coin_balance integer, wallet_balance_paise bigint)
 language plpgsql security definer set search_path = ''
 as $$
-declare v_user uuid := auth.uid(); v_wallet public.commerce_wallets%rowtype; v_rupees_paise bigint;
+declare v_user uuid := auth.uid(); v_reward_balance integer; v_wallet_balance bigint; v_rupees_paise bigint;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
   if p_coins is null or p_coins < 100 or p_coins % 100 <> 0 then raise exception 'Coins must be converted in multiples of 100'; end if;
   v_rupees_paise := (p_coins::bigint / 10) * 100; -- 100 coins = ₹10
-  select * into v_wallet from public.commerce_wallets where user_id=v_user for update;
-  if not found then raise exception 'Wallet not found'; end if;
-  if v_wallet.reward_coin_balance < p_coins then raise exception 'Insufficient reward coins'; end if;
-  update public.commerce_wallets
-    set reward_coin_balance=reward_coin_balance-p_coins,
-        wallet_balance_paise=wallet_balance_paise+v_rupees_paise,
-        updated_at=now()
-    where user_id=v_user
-    returning commerce_wallets.reward_coin_balance, commerce_wallets.wallet_balance_paise
-    into reward_coin_balance, wallet_balance_paise;
+  insert into public.reward_coin_wallets(user_id) values(v_user) on conflict(user_id) do nothing;
+  select balance into v_reward_balance from public.reward_coin_wallets where user_id=v_user for update;
+  if v_reward_balance < p_coins then raise exception 'Insufficient reward coins'; end if;
+  update public.reward_coin_wallets set balance=balance-p_coins,updated_at=now()
+    where user_id=v_user returning balance into v_reward_balance;
+  insert into public.commerce_wallets(user_id) values(v_user) on conflict(user_id) do nothing;
+  update public.commerce_wallets set wallet_balance_paise=wallet_balance_paise+v_rupees_paise,updated_at=now()
+    where user_id=v_user returning wallet_balance_paise into v_wallet_balance;
+  reward_coin_balance:=v_reward_balance;
+  wallet_balance_paise:=v_wallet_balance;
   insert into public.reward_coin_ledger(user_id,entry_type,direction,amount,reference_id,description)
     values(v_user,'conversion','debit',p_coins,gen_random_uuid()::text,'Reward Coins converted to wallet balance');
   insert into public.commerce_wallet_ledger(user_id,entry_type,direction,amount_paise,reference_id,description)
@@ -165,14 +178,14 @@ begin
   if v_referrer=v_user then raise exception 'Self referral is not allowed'; end if;
   update public.commerce_profiles set referred_by=v_referrer, updated_at=now() where user_id=v_user;
 
-  insert into public.commerce_wallets(user_id,reward_coin_balance) values(v_referrer,5)
-    on conflict(user_id) do update set reward_coin_balance=public.commerce_wallets.reward_coin_balance+5,updated_at=now();
+  insert into public.reward_coin_wallets(user_id,balance) values(v_referrer,5)
+    on conflict(user_id) do update set balance=public.reward_coin_wallets.balance+5,updated_at=now();
   insert into public.reward_coin_ledger(user_id,entry_type,direction,amount,reference_id,description)
     values(v_referrer,'referral_reward','credit',5,v_user::text,'Successful referral reward')
     on conflict(user_id,entry_type,reference_id) do nothing;
 
-  insert into public.commerce_wallets(user_id,reward_coin_balance) values(v_user,5)
-    on conflict(user_id) do update set reward_coin_balance=public.commerce_wallets.reward_coin_balance+5,updated_at=now();
+  insert into public.reward_coin_wallets(user_id,balance) values(v_user,5)
+    on conflict(user_id) do update set balance=public.reward_coin_wallets.balance+5,updated_at=now();
   insert into public.reward_coin_ledger(user_id,entry_type,direction,amount,reference_id,description)
     values(v_user,'referral_reward','credit',5,v_referrer::text,'Welcome referral reward')
     on conflict(user_id,entry_type,reference_id) do nothing;
@@ -294,12 +307,12 @@ as $$
 begin
   if coalesce(current_setting('request.jwt.claims',true)::jsonb->>'role','') <> 'service_role' then raise exception 'Service role required'; end if;
   if p_ad_transaction_id is null or length(p_ad_transaction_id)<8 then raise exception 'Invalid ad transaction id'; end if;
-  insert into public.commerce_wallets(user_id) values(p_user_id) on conflict(user_id) do nothing;
+  insert into public.reward_coin_wallets(user_id) values(p_user_id) on conflict(user_id) do nothing;
   insert into public.reward_coin_ledger(user_id,entry_type,direction,amount,reference_id,description)
     values(p_user_id,'rewarded_ad','credit',1,p_ad_transaction_id,'Rewarded ad completed')
     on conflict(user_id,entry_type,reference_id) do nothing;
   if not found then return false; end if;
-  update public.commerce_wallets set reward_coin_balance=reward_coin_balance+1,updated_at=now() where user_id=p_user_id;
+  update public.reward_coin_wallets set balance=balance+1,updated_at=now() where user_id=p_user_id;
   return true;
 end;
 $$;
