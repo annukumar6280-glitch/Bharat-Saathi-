@@ -475,7 +475,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     final goals = Set<String>.from(_learningGoals);
     String selectedMode = _learningMode;
     String selectedLanguage = _language;
-    String selectedClass = _classOptions.contains(_studentClass) ? _studentClass : _classOptions.first;
+    String? selectedClass = _classOptions.contains(_studentClass) ? _studentClass : null;
     final otherController = TextEditingController(text: _otherLearningGoal);
     final nameController = TextEditingController(text: _studentName);
     final saved = await showDialog<bool>(
@@ -543,6 +543,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     initialValue: selectedClass,
+                    hint: const Text('पहले कक्षा चुनें'),
                     isExpanded: true,
                     decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'कक्षा'),
                     items: _classOptions.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
@@ -553,10 +554,11 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                       });
                     },
                   ),
-                  const SizedBox(height: 14),
-                  const Text('अब अपनी कक्षा के विषय चुनें।',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
-                  ..._subjectOptionsForClass(selectedClass).map((goal) => CheckboxListTile(
+                  if (selectedClass != null) ...[
+                    const SizedBox(height: 14),
+                    const Text('अब अपनी कक्षा के विषय चुनें।',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                    ..._subjectOptionsForClass(selectedClass!).map((goal) => CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
                     value: goals.contains(goal),
@@ -566,6 +568,11 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                       if (checked == true) { goals.add(goal); } else { goals.remove(goal); }
                     }),
                   )),
+                  ] else ...[
+                    const SizedBox(height: 8),
+                    const Text('कक्षा चुनने के बाद ही विषयों का विकल्प आएगा।',
+                      style: TextStyle(fontSize: 12, color: Colors.blueGrey)),
+                  ],
                 ] else ...[
                   const Text('यहाँ कक्षा या स्कूल के विषय नहीं आएँगे। सीधे अपनी स्किल चुनें।',
                     style: TextStyle(fontSize: 13, color: Colors.blueGrey)),
@@ -603,7 +610,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
             ),
             FilledButton(
               onPressed: () {
-                if (nameController.text.trim().isEmpty || (goals.isEmpty && otherController.text.trim().isEmpty)) {
+                if (nameController.text.trim().isEmpty || (selectedMode == 'school' && selectedClass == null) || (goals.isEmpty && otherController.text.trim().isEmpty)) {
                   ScaffoldMessenger.of(dialogContext).showSnackBar(
                     const SnackBar(content: Text('कृपया नाम लिखें और कम-से-कम एक विषय या स्किल चुनें।')),
                   );
@@ -621,7 +628,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       final name = nameController.text.trim();
       final other = otherController.text.trim();
       if (other.isNotEmpty) goals.add(other);
-      final selectedClassValue = selectedMode == 'school' ? selectedClass : '';
+      final selectedClassValue = selectedMode == 'school' ? (selectedClass ?? '') : '';
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_learnerProfileKey + '_name', name);
       await prefs.setString(_learnerProfileKey + '_class', selectedClassValue);
