@@ -344,8 +344,10 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       'isPinned': false,
       'noteId': DateTime.now().microsecondsSinceEpoch.toString(),
     };
-    _notebookEntries.insert(0, entry);
-    _selectedNotebookIndex = 0;
+    final firstUnpinned = _notebookEntries.indexWhere((item) => item['isPinned'] != true);
+    final insertAt = firstUnpinned < 0 ? _notebookEntries.length : firstUnpinned;
+    _notebookEntries.insert(insertAt, entry);
+    _selectedNotebookIndex = insertAt;
     if (_notebookEntries.length > 100) _notebookEntries.removeRange(100, _notebookEntries.length);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_notebookKey, jsonEncode(_notebookEntries));
@@ -361,8 +363,18 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   Future<void> _toggleNotebookPin() async {
     if (_notebookEntries.isEmpty || _selectedNotebookIndex >= _notebookEntries.length) return;
     setState(() {
-      final entry = _notebookEntries[_selectedNotebookIndex];
-      entry['isPinned'] = !(entry['isPinned'] == true);
+      final entry = _notebookEntries.removeAt(_selectedNotebookIndex);
+      final pin = !(entry['isPinned'] == true);
+      entry['isPinned'] = pin;
+      if (pin) {
+        _notebookEntries.insert(0, entry);
+        _selectedNotebookIndex = 0;
+      } else {
+        final firstUnpinned = _notebookEntries.indexWhere((item) => item['isPinned'] != true);
+        final insertAt = firstUnpinned < 0 ? _notebookEntries.length : firstUnpinned;
+        _notebookEntries.insert(insertAt, entry);
+        _selectedNotebookIndex = insertAt;
+      }
     });
     await _persistNotebook();
   }
@@ -422,12 +434,19 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     final prefs = await SharedPreferences.getInstance();
     _studentName = prefs.getString(_learnerProfileKey + '_name') ?? '';
     _studentClass = prefs.getString(_learnerProfileKey + '_class') ?? '';
-    _learningMode = prefs.getString(_learnerProfileKey + '_mode') ?? (_studentClass.isEmpty ? 'skills' : 'school');
-    _language = prefs.getString(_learnerProfileKey + '_language') ?? (_language);
+    _learningMode = prefs.getString(_learnerProfileKey + '_mode') ?? (_classOptions.contains(_studentClass) ? 'school' : 'skills');
+    if (_learningMode == 'school' && !_classOptions.contains(_studentClass)) _studentClass = '';
+    _language = prefs.getString(_learnerProfileKey + '_language') ?? (widget.english ? 'English' : 'Hindi');
     _otherLearningGoal = prefs.getString(_learnerProfileKey + '_other') ?? '';
     _learningGoals
       ..clear()
       ..addAll(prefs.getStringList(_learnerProfileKey + '_goals') ?? <String>[]);
+    if (_learningMode == 'school') {
+      _learningGoals.removeWhere((goal) => _skillCourseOptions.contains(goal) ||
+        const ['कंप्यूटर', 'कोडिंग और प्रोग्रामिंग', 'डिजिटल स्किल', 'प्रतियोगी परीक्षा', 'बिजनेस और उद्यमिता'].contains(goal));
+    } else {
+      _learningGoals.removeWhere((goal) => _classOptions.contains(_studentClass) && _subjectOptionsForClass(_studentClass).contains(goal));
+    }
     _studentNameController.text = _studentName;
     if (_learningGoals.isNotEmpty && !_learningGoals.contains(_topic)) {
       _topic = _courseForSelection(_learningGoals.first);
@@ -1231,7 +1250,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
             : lowerPath.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
       }
       final promptQuestion = question.isEmpty
-          ? 'इस किताब के फोटो में लिखे विषय को पहचानकर $_studentClass के स्तर पर सरल भाषा में समझाएँ। मुख्य बिंदु, उदाहरण और अभ्यास भी दें।'
+          ? 'इस किताब के फोटो में लिखे विषय को पहचानकर ${_studentClass.isEmpty ? 'शुरुआती स्तर' : '$_studentClass के स्तर'} पर सरल भाषा में समझाएँ। मुख्य बिंदु, उदाहरण और अभ्यास भी दें।'
           : question;
       final response = await Supabase.instance.client.functions.invoke(
         'ai-teacher-assistant',
@@ -1241,6 +1260,8 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
           'part': _part,
           'lesson': _lesson,
           'language': _language,
+          'learningMode': _learningMode,
+          'learnerClass': _studentClass,
           if (imageBase64 != null) 'imageBase64': imageBase64,
           if (imageMimeType != null) 'imageMimeType': imageMimeType,
         },
@@ -1287,7 +1308,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
           if (_studentName.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Text('नमस्ते, $_studentName • $_studentClass',
+              child: Text('नमस्ते, $_studentName • ${_learningMode == 'school' ? _studentClass : 'स्किल लर्निंग'}',
                 style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.blueGrey)),
             ),
           Card(
@@ -1370,7 +1391,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
             Row(children: [
               Expanded(
                 child: DropdownButtonFormField<int>(
-                  value: _selectedNotebookIndex + 1,
+                  initialValue: _selectedNotebookIndex + 1,
                   isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'नोट नंबर चुनें',
