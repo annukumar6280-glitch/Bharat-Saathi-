@@ -196,6 +196,7 @@ begin
 end;
 $$;
 revoke all on function public.consume_bharat_saathi_wallet_credit(uuid,text,integer) from public, anon, authenticated;
+grant execute on function public.consume_bharat_saathi_wallet_credit(uuid,text,integer) to service_role;
 
 create or replace function public.refund_bharat_saathi_wallet_credit(p_charge_id uuid)
 returns boolean language plpgsql security definer set search_path = ''
@@ -215,6 +216,7 @@ begin
 end;
 $$;
 revoke all on function public.refund_bharat_saathi_wallet_credit(uuid) from public, anon, authenticated;
+grant execute on function public.refund_bharat_saathi_wallet_credit(uuid) to service_role;
 
 create or replace function public.refund_ai_video_job(p_request_id text, p_user_id uuid)
 returns void language plpgsql security definer set search_path = ''
@@ -232,6 +234,7 @@ begin
 end;
 $$;
 revoke all on function public.refund_ai_video_job(text,uuid) from public, anon, authenticated;
+grant execute on function public.refund_ai_video_job(text,uuid) to service_role;
 
 create or replace function public.grant_rewarded_ad_coin(p_user_id uuid, p_ad_transaction_id text)
 returns boolean language plpgsql security definer set search_path = ''
@@ -249,6 +252,7 @@ begin
 end;
 $$;
 revoke all on function public.grant_rewarded_ad_coin(uuid,text) from public, anon, authenticated;
+grant execute on function public.grant_rewarded_ad_coin(uuid,text) to service_role;
 
 create or replace function public.activate_ai_teacher_subscription(
   p_user_id uuid, p_plan_tier text, p_billing_platform text, p_order_id text, p_purchase_token_hash text
@@ -269,6 +273,7 @@ begin
 end;
 $$;
 revoke all on function public.activate_ai_teacher_subscription(uuid,text,text,text,text) from public, anon, authenticated;
+grant execute on function public.activate_ai_teacher_subscription(uuid,text,text,text,text) to service_role;
 
 create or replace function public.purchase_ai_teacher_subscription(p_plan_tier text)
 returns table(wallet_balance_paise bigint, plan_tier text, expires_at timestamptz)
@@ -309,6 +314,8 @@ end;
 $;
 revoke all on function public.purchase_ai_teacher_subscription(text) from public,anon;
 grant execute on function public.purchase_ai_teacher_subscription(text) to authenticated;
+grant select on public.ai_teacher_subscriptions to service_role;
+grant all on public.commerce_wallet_ledger, public.reward_coin_ledger, public.ai_wallet_generation_charges, public.ai_teacher_subscriptions to service_role;
 
 -- Extend the existing daily voice quota to support Pro (20 minutes).
 do $$
