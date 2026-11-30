@@ -297,8 +297,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       final decoded=jsonDecode(raw);
       if(decoded is List){
         final migrated=decoded.whereType<Map>().map((e){final item=Map<String,dynamic>.from(e);item['id']??=DateTime.now().microsecondsSinceEpoch.toString();item['pinned']??=false;return item;}).toList();
-        migrated.sort((x,y)=>(y['pinned']==true?1:0).compareTo(x['pinned']==true?1:0));
-        _notebookEntries..clear()..addAll(migrated);
+        migrated.sort((x,y)=>(y['pinned']==true?1:0).compareTo(x['pinned']==true?1:0));        _notebookEntries..clear()..addAll(migrated);
         await prefs.setString(_notebookKey,jsonEncode(_notebookEntries));
         if(mounted)setState((){});
       }
@@ -597,8 +596,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       rows.addAll([
         ['प्रतिशत का अर्थ क्या है?', 'प्रति 100', 'प्रति 10', 'प्रति 1000', 'प्रति 5'],
         ['200 का 25% कितना है?', '50', '25', '40', '75'],
-        ['100 का 10% कितना है?', '10', '5', '20', '100'],
-        ['400 का 50% कितना है?', '200', '100', '150', '250'],
+        ['100 का 10% कितना है?', '10', '5', '20', '100'],        ['400 का 50% कितना है?', '200', '100', '150', '250'],
         ['छूट की गणना में किसका उपयोग होता है?', 'प्रतिशत', 'केवल जोड़', 'केवल भाग', 'तापमान'],
       ]);
     } else if (_topic == 'Maths & General Knowledge') {
@@ -897,8 +895,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       setState(() => _voiceMessage = 'बोलकर सवाल पूछने के लिए माइक्रोफोन की अनुमति दें।');
       return;
     }
-    if (!_speechInitialized) {
-      _speechInitialized = await _speech.initialize(
+    if (!_speechInitialized) {      _speechInitialized = await _speech.initialize(
         onStatus: (status) {
           if (status == 'notListening') {
             _voiceFinalizeTimer?.cancel();
@@ -1197,8 +1194,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                   width: double.infinity,
                   child: Listener(
                     onPointerDown: (_) {
-                      _micPointerHeld = true;
-                      if (!_asking && !_listening) _startVoiceInput();
+                      _micPointerHeld = true;                      if (!_asking && !_listening) _startVoiceInput();
                     },
                     onPointerUp: (_) {
                       _micPointerHeld = false;
@@ -1323,8 +1319,8 @@ class _AnimatedTeacherAvatarState extends State<AnimatedTeacherAvatar>
     return AnimatedBuilder(
       animation: _motion,
       builder: (context, child) => SizedBox(
-        height: 206,
-        width: 206,
+        height: 280,
+        width: 230,
         child: CustomPaint(
           painter: _TeacherFacePainter(
             mouthOpen: widget.speaking ? .22 + _motion.value * .42 : widget.listening ? .08 : 0,
@@ -1363,10 +1359,9 @@ class _TeacherFacePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
     final bob = math.sin(phase * math.pi) * 2.2;
-    final tilt = (phase - .5) * .035;
+    final tilt = (phase - .5) * .16;
     canvas.save();
     canvas.translate(cx, size.height * .47 + bob);
-    canvas.rotate(tilt);
     canvas.translate(-cx, -size.height * .47);
 
     // Soft studio halo and shoulders.
@@ -1375,16 +1370,16 @@ class _TeacherFacePainter extends CustomPainter {
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13);
     canvas.drawCircle(Offset(cx, 87), 84, halo);
 
-    final shoulderRect = Rect.fromCenter(center: Offset(cx, 185), width: 174, height: 94);
+    final shoulderRect = Rect.fromCenter(center: Offset(cx, 225), width: 208, height: 116);
     canvas.drawOval(shoulderRect.shift(const Offset(0, 5)), Paint()..color = const Color(0x220D1740)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
     canvas.drawOval(shoulderRect, _gradient(shoulderRect, const [Color(0xFF7189E8), Color(0xFF3549A8), Color(0xFF1D2D70)]));
     final shirt = Path()
-      ..moveTo(cx - 36, 151)
-      ..lineTo(cx - 18, 137)
-      ..quadraticBezierTo(cx, 150, cx + 18, 137)
-      ..lineTo(cx + 36, 151)
-      ..lineTo(cx + 26, 201)
-      ..lineTo(cx - 26, 201)
+      ..moveTo(cx - 43, 160)
+      ..lineTo(cx - 23, 143)
+      ..quadraticBezierTo(cx, 158, cx + 23, 143)
+      ..lineTo(cx + 43, 160)
+      ..lineTo(cx + 54, 280)
+      ..lineTo(cx - 54, 280)
       ..close();
     canvas.drawPath(shirt, _gradient(const Rect.fromLTWH(70, 135, 66, 70), const [Color(0xFFF8FAFF), Color(0xFFD6E0FF), Color(0xFF9EAFE8)]));
 
@@ -1395,6 +1390,12 @@ class _TeacherFacePainter extends CustomPainter {
       RRect.fromRectAndRadius(neck, const Radius.circular(13)),
       _gradient(neck, const [Color(0xFFFFE0C8), Color(0xFFD99A77), Color(0xFFB97559)]),
     );
+
+    // The torso stays steady while the head turns naturally from side to side.
+    canvas.save();
+    canvas.translate(cx, 88);
+    canvas.rotate(tilt);
+    canvas.translate(-cx, -88);
 
     // Ears sit behind the face.
     for (final side in [-1.0, 1.0]) {
@@ -1481,6 +1482,8 @@ class _TeacherFacePainter extends CustomPainter {
         ..quadraticBezierTo(cx, 132, cx + 10, 122);
       canvas.drawPath(smile, Paint()..color = const Color(0xFF9C4B4D)..style = PaintingStyle.stroke..strokeWidth = 2.2..strokeCap = StrokeCap.round);
     }
+
+    canvas.restore();
 
     // Subtle light rim around the head while the teacher is speaking.
     if (speaking) {
