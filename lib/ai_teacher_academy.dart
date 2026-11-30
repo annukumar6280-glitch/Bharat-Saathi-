@@ -445,7 +445,8 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       _learningGoals.removeWhere((goal) => _skillCourseOptions.contains(goal) ||
         const ['कंप्यूटर', 'कोडिंग और प्रोग्रामिंग', 'डिजिटल स्किल', 'प्रतियोगी परीक्षा', 'बिजनेस और उद्यमिता'].contains(goal));
     } else {
-      _learningGoals.removeWhere((goal) => _classOptions.contains(_studentClass) && _subjectOptionsForClass(_studentClass).contains(goal));
+      final allSchoolSubjects = _classOptions.expand(_subjectOptionsForClass).toSet();
+      _learningGoals.removeWhere(allSchoolSubjects.contains);
     }
     _studentNameController.text = _studentName;
     if (_learningGoals.isNotEmpty && !_learningGoals.contains(_topic)) {
