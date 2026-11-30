@@ -37,8 +37,9 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   final Set<String> _learningGoals = <String>{};
   bool _profileLoaded = false;
   static const _skillCourseOptions = <String>[
-    'कंप्यूटर', 'कोडिंग और प्रोग्रामिंग', 'सामान्य ज्ञान', 'प्रतियोगी परीक्षा',
-    'बिजनेस और उद्यमिता', 'डिजिटल स्किल', 'कला और संगीत', 'व्यक्तित्व विकास',
+    'कंप्यूटर', 'कोडिंग और प्रोग्रामिंग', 'तकनीकी स्किल', 'डिजिटल स्किल',
+    'सामान्य ज्ञान', 'प्रतियोगी परीक्षा', 'नौकरी की तैयारी',
+    'बिजनेस और उद्यमिता', 'कला और संगीत', 'व्यक्तित्व विकास',
   ];
 
   List<String> _subjectOptionsForClass(String studyClass) {
@@ -72,8 +73,8 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
 
   String _courseForGoal(String goal) {
     if (goal == 'अंग्रेज़ी' || goal == 'English') return 'English Skills';
-    if (goal == 'कंप्यूटर' || goal == 'डिजिटल स्किल' || goal == 'कोडिंग और प्रोग्रामिंग' || goal == 'कंप्यूटर साइंस') return 'Computer & Digital Skills';
-    if (goal == 'सामान्य ज्ञान' || goal == 'गणित' || goal == 'विज्ञान' || goal == 'सामान्य विज्ञान') return 'Maths & General Knowledge';
+    if (goal == 'कंप्यूटर' || goal == 'डिजिटल स्किल' || goal == 'कोडिंग और प्रोग्रामिंग' || goal == 'तकनीकी स्किल' || goal == 'कंप्यूटर साइंस') return 'Computer & Digital Skills';
+    if (goal == 'सामान्य ज्ञान' || goal == 'प्रतियोगी परीक्षा' || goal == 'गणित' || goal == 'विज्ञान' || goal == 'सामान्य विज्ञान') return 'Maths & General Knowledge';
     if (goal == 'बिजनेस और उद्यमिता' || goal == 'व्यवसाय अध्ययन' || goal == 'लेखांकन') return 'Business Skills';
     return goal;
   }
@@ -106,10 +107,28 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   // can study only the skill they need instead of being forced through one long list.
   static const _courseParts = AiTeacherCurriculum.courseParts;
 
-  List<({String title, List<String> lessons})> get _selectedParts =>
-      _courseParts[_topic] ?? <({String title, List<String> lessons})>[
-        (title: 'आपकी पसंद का विषय', lessons: ['$_topic की शुरुआत से पढ़ाई']),
+  List<({String title, List<String> lessons})> get _selectedParts {
+    final existing = _courseParts[_topic];
+    if (existing != null) return existing;
+    if (_teacherEnglish) {
+      return [
+        (title: 'Level 1 • Foundations', lessons: ['Introduction to $_topic', 'Key terms and concepts', 'Basic tools and methods', 'Simple everyday examples', 'Foundation practice']),
+        (title: 'Level 2 • Core Skills', lessons: ['Core principles of $_topic', 'Step-by-step methods', 'Guided examples', 'Common beginner mistakes', 'Core skills practice']),
+        (title: 'Level 3 • Building Confidence', lessons: ['Intermediate concepts', 'Using knowledge in real situations', 'Problem solving methods', 'Practice with feedback', 'Level review']),
+        (title: 'Level 4 • Practical Application', lessons: ['Practical workflows', 'Tools and techniques', 'Real-world case studies', 'Independent exercises', 'Practical assessment']),
+        (title: 'Level 5 • Advanced Skills', lessons: ['Advanced concepts', 'Complex problem solving', 'Planning and execution', 'Projects and case studies', 'Advanced assessment']),
+        (title: 'Level 6 • Mastery', lessons: ['Expert methods and best practices', 'Independent project', 'Troubleshooting and improvement', 'Portfolio or practical demonstration', 'Final mastery assessment']),
       ];
+    }
+    return [
+      (title: 'स्तर 1 • बुनियादी जानकारी', lessons: ['$_topic का परिचय', 'जरूरी शब्द और अर्थ', 'बुनियादी तरीके और साधन', 'रोजमर्रा के सरल उदाहरण', 'शुरुआती अभ्यास']),
+      (title: 'स्तर 2 • मुख्य कौशल', lessons: ['$_topic के मुख्य सिद्धांत', 'काम करने के सही चरण', 'समझाए हुए उदाहरण', 'शुरुआती गलतियाँ और समाधान', 'मुख्य कौशल का अभ्यास']),
+      (title: 'स्तर 3 • अभ्यास और समझ', lessons: ['मध्यम स्तर की अवधारणाएँ', 'वास्तविक जीवन में उपयोग', 'समस्या हल करने के तरीके', 'अभ्यास और सुधार', 'स्तर की पुनरावृत्ति']),
+      (title: 'स्तर 4 • व्यावहारिक उपयोग', lessons: ['व्यावहारिक प्रक्रिया', 'जरूरी उपकरण और तकनीक', 'वास्तविक उदाहरण और केस स्टडी', 'स्वयं करने वाले अभ्यास', 'व्यावहारिक मूल्यांकन']),
+      (title: 'स्तर 5 • उन्नत कौशल', lessons: ['उन्नत अवधारणाएँ', 'जटिल समस्याओं का समाधान', 'योजना बनाना और लागू करना', 'प्रोजेक्ट और केस स्टडी', 'उन्नत मूल्यांकन']),
+      (title: 'स्तर 6 • विशेषज्ञ स्तर', lessons: ['विशेषज्ञ तरीके और अच्छे अभ्यास', 'स्वतंत्र प्रोजेक्ट', 'गलतियों की पहचान और सुधार', 'सीखे हुए कौशल का प्रदर्शन', 'अंतिम मूल्यांकन']),
+    ];
+  }
 
   ({String title, List<String> lessons}) get _selectedPart =>
       _selectedParts.firstWhere((part) => part.title == _part,
@@ -349,14 +368,8 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       ..addAll(prefs.getStringList(_learnerProfileKey + '_goals') ?? <String>[]);
     if (_learningGoals.isNotEmpty && !_learningGoals.contains(_topic)) {
       _topic = _courseForGoal(_learningGoals.first);
-      final parts = _courseParts[_topic] ?? const [];
-      if (parts.isNotEmpty) {
-        _part = parts.first.title;
-        _lesson = parts.first.lessons.first;
-      } else {
-        _part = 'आपकी पसंद का विषय';
-        _lesson = '$_topic की शुरुआत से पढ़ाई';
-      }
+      _part = _selectedParts.first.title;
+      _lesson = _selectedParts.first.lessons.first;
     }
     if (mounted) {
       setState(() => _profileLoaded = true);
@@ -427,9 +440,8 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
         _learningPath=selectedPath;_teacherEnglish=selectedEnglish;_otherLearningGoal=other;
         _learningGoals..clear()..addAll(goals);
         _topic=_courseForGoal(goals.first);
-        final parts=_courseParts[_topic]??const[];
-        _part=parts.isNotEmpty?parts.first.title:'आपकी पसंद का विषय';
-        _lesson=parts.isNotEmpty?parts.first.lessons.first:'$_topic की शुरुआत से पढ़ाई';
+        _part=_selectedParts.first.title;
+        _lesson=_selectedParts.first.lessons.first;
         _answer=null;_error=null;
       });
     }
@@ -951,12 +963,6 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     }catch(_){if(mounted)setState(() { _speaking=false; _voiceMessage='इस फोन में चुनी गई भाषा की आवाज़ उपलब्ध नहीं है।'; });}
   }
 
-  Future<void> _stopSpeech() async {
-    _voiceTimer?.cancel();
-    _voiceTimer = null;
-    await _tts.stop();
-    if (mounted) setState(() => _speaking = false);
-  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -1074,7 +1080,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
             const SizedBox(height:10),
             DropdownButtonFormField<String>(initialValue:_learningGoals.contains(_topic)?_topic:(_learningGoals.isNotEmpty?_learningGoals.first:null),isExpanded:true,decoration:const InputDecoration(labelText:'विषय / स्किल',border:OutlineInputBorder()),
               items:_learningGoals.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
-              onChanged:(v){if(v==null)return;final mapped=_courseForGoal(v);final ps=_courseParts[mapped]??const[];setState(() { _topic=mapped; _part=ps.isNotEmpty?ps.first.title:'आपकी पसंद का विषय'; _lesson=ps.isNotEmpty?ps.first.lessons.first:'$mapped की शुरुआत से पढ़ाई'; _answer=null; });}),
+              onChanged:(v){if(v==null)return;final mapped=_courseForGoal(v);setState(() { _topic=mapped; _part=_selectedParts.first.title; _lesson=_selectedParts.first.lessons.first; _answer=null; });}),
             const SizedBox(height:8),
             DropdownButtonFormField<String>(initialValue:_selectedParts.any((p)=>p.title==_part)?_part:_selectedParts.first.title,isExpanded:true,decoration:const InputDecoration(labelText:'लेवल / भाग',border:OutlineInputBorder()),items:_selectedParts.map((p)=>DropdownMenuItem(value:p.title,child:Text(p.title))).toList(),onChanged:(v){if(v!=null)setState(() { _part=v; _lesson=_selectedParts.firstWhere((p)=>p.title==v).lessons.first; _answer=null; });}),
             const SizedBox(height:8),
