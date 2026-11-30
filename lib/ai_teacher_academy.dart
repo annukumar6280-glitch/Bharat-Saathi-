@@ -71,7 +71,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       'लेखांकन', 'व्यवसाय अध्ययन', 'कंप्यूटर साइंस', 'इन्फॉर्मेटिक्स प्रैक्टिसेज', 'संस्कृत'];
   }
 
-  List<String> _availableLearningOptions(String studyClass) => _learningPath == 'school' ? _subjectOptionsForClass(studyClass) : _skillCourseOptions;
+  List<String> _availableLearningOptions(String studyClass, {String? path}) => (path ?? _learningPath) == 'school' ? _subjectOptionsForClass(studyClass) : _skillCourseOptions;
   static const _classOptions = <String>[
     'कक्षा 1', 'कक्षा 2', 'कक्षा 3', 'कक्षा 4', 'कक्षा 5', 'कक्षा 6',
     'कक्षा 7', 'कक्षा 8', 'कक्षा 9', 'कक्षा 10', 'कक्षा 11', 'कक्षा 12',
@@ -317,8 +317,9 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       'studyClass': _studentClass,
     };
     _notebookEntries.insert(0, entry);
+    _notebookEntries.sort((a,b)=>(b['pinned']==true?1:0).compareTo(a['pinned']==true?1:0));
     if (_notebookEntries.length > 100) _notebookEntries.removeRange(100, _notebookEntries.length);
-    _selectedNotebookIndex = 0;
+    _selectedNotebookIndex = _notebookEntries.indexOf(entry);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_notebookKey, jsonEncode(_notebookEntries));
     if (mounted) setState(() {});
@@ -421,7 +422,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
           Text(selectedPath=='school'?'कक्षा के विषय':'सीखने की स्किल',style:const TextStyle(fontWeight:FontWeight.w700)),
           if(selectedPath=='school'&&selectedClass.isEmpty)
             const Padding(padding:EdgeInsets.all(12),child:Text('पहले कक्षा चुनें, फिर उसी कक्षा के विषय दिखेंगे।'))
-          else ..._availableLearningOptions(selectedClass).map((goal)=>CheckboxListTile(contentPadding:EdgeInsets.zero,dense:true,value:goals.contains(goal),title:Text(goal),controlAffinity:ListTileControlAffinity.leading,onChanged:(v)=>setDialogState(() { if(v==true){goals.add(goal);}else{goals.remove(goal);} }))),
+          else ..._availableLearningOptions(selectedClass, path: selectedPath).map((goal)=>CheckboxListTile(contentPadding:EdgeInsets.zero,dense:true,value:goals.contains(goal),title:Text(goal),controlAffinity:ListTileControlAffinity.leading,onChanged:(v)=>setDialogState(() { if(v==true){goals.add(goal);}else{goals.remove(goal);} }))),
           TextField(controller:otherController,decoration:InputDecoration(labelText:selectedPath=='school'?'दूसरा स्कूल विषय':'दूसरी स्किल',hintText:selectedPath=='school'?'जैसे विज्ञान, संस्कृत':'जैसे इलेक्ट्रॉनिक्स, नेटवर्किंग',border:const OutlineInputBorder())),
         ]))),
         actions:[
@@ -990,8 +991,18 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     try{
       await _tts.stop();await _tts.setLanguage(_teacherEnglish?'en-IN':'hi-IN');
       await _tts.setSpeechRate(_teacherEnglish?0.43:0.40);await _tts.setPitch(1.02);await _tts.setVolume(1.0);
+      final voices = await _tts.getVoices;
+      if (voices is List) {
+        final locale = _teacherEnglish ? 'en-IN' : 'hi-IN';
+        final matches = voices.whereType<Map>().where((v) => (v['locale']?.toString().toLowerCase() ?? '').replaceAll('_','-') == locale.toLowerCase()).toList();
+        if (matches.isNotEmpty) {
+          matches.sort((a,b) => ((b['quality'] is num ? b['quality'] as num : 0).compareTo(a['quality'] is num ? a['quality'] as num : 0)));
+          final voice = matches.first;
+          if (voice['name'] != null && voice['locale'] != null) await _tts.setVoice({'name': voice['name'].toString(), 'locale': voice['locale'].toString()});
+        }
+      }
       if(!mounted)return;setState(()=>_speaking=true);
-      final chunks=text.replaceAll(RegExp(r'([.!?।])\\s*'),r'$1\n').split('\n').map((v)=>v.trim()).where((v)=>v.isNotEmpty);
+      final chunks=text.replaceAll(RegExp(r'([.!?।])\s*'),'$1\n').split('\n').map((v)=>v.trim()).where((v)=>v.isNotEmpty);
       for(final chunk in chunks){if(!mounted)break;await _tts.speak(chunk);await Future<void>.delayed(const Duration(milliseconds:180));}
       if(mounted)setState(()=>_speaking=false);
     }catch(_){if(mounted)setState(() { _speaking=false; _voiceMessage='इस फोन में चुनी गई भाषा की आवाज़ उपलब्ध नहीं है।'; });}
