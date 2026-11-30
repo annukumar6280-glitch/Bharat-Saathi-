@@ -1066,7 +1066,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
             : lowerPath.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
       }
       final promptQuestion = question.isEmpty
-          ? 'इस किताब के फोटो में लिखे विषय को पहचानकर $_studentClass के स्तर पर सरल भाषा में समझाएँ। मुख्य बिंदु, उदाहरण और अभ्यास भी दें।'
+          ? 'इस किताब के फोटो में लिखे विषय को पहचानकर ${_studentClass.isEmpty ? 'शुरुआती स्तर' : _studentClass + ' के स्तर'} पर सरल भाषा में समझाएँ। मुख्य बिंदु, उदाहरण और अभ्यास भी दें।'
           : question;
       final response = await Supabase.instance.client.functions.invoke(
         'ai-teacher-assistant',
