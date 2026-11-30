@@ -1315,7 +1315,7 @@ class PrivacyPolicyPage extends StatelessWidget{
   return Scaffold(appBar:AppBar(title:Text(english?'Privacy Policy':'प्राइवेसी पॉलिसी')),body:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,28),children:[
    Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Text(english?'Bharat Saathi Privacy Policy':'भारत साथी – गोपनीयता नीति',style:const TextStyle(color:Colors.white,fontSize:21,fontWeight:FontWeight.w900)),
-    const SizedBox(height:6),Text(english?'Effective date: 15 November 2026':'प्रभावी तारीख: 15 नवंबर 2026',style:const TextStyle(color:Colors.white70,fontSize:12))
+    const SizedBox(height:6),Text(english?'Effective date: 30 November 2026':'प्रभावी तारीख: 30 नवंबर 2026',style:const TextStyle(color:Colors.white70,fontSize:12))
    ])),
    const SizedBox(height:8),
    Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(14),border:Border.all(color:borderColor)),child:Text(english?'Summary: Your records are stored locally under your signed-in account. When you are signed in and internet is available, the app automatically syncs that account’s snapshot to the cloud.':'सारांश: आपके रिकॉर्ड आपके लॉगिन अकाउंट के अनुसार अलग सेव होते हैं। लॉगिन और इंटरनेट उपलब्ध होने पर ऐप उसी अकाउंट का स्नैपशॉट अपने-आप क्लाउड बैकअप में सिंक करता है।',style:TextStyle(color:navy,fontWeight:FontWeight.w700))),
