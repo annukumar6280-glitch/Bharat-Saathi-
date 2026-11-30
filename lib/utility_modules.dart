@@ -93,8 +93,13 @@ class _PosterToolState extends State<_PosterTool>{
  Uint8List? referenceImage,generatedImage,generatedVideo;
  VideoPlayerController? videoController;
  String imageMime='image/jpeg',creativeMode='creative',generationType='image';
+ int videoDuration=5, walletBalancePaise=0;
  bool generating=false;
  String? error,usageMessage;
+ @override void initState(){super.initState();_loadWalletBalance();}
+ Future<void> _loadWalletBalance()async{
+  try{final user=Supabase.instance.client.auth.currentUser;if(user==null)return;final row=await Supabase.instance.client.from('commerce_wallets').select('wallet_balance_paise').eq('user_id',user.id).maybeSingle();if(mounted)setState(()=>walletBalancePaise=(row?['wallet_balance_paise'] as num?)?.toInt()??0);}catch(_){}
+ }
  @override void dispose(){shop.dispose();phone.dispose();brief.dispose();videoController?.dispose();super.dispose();}
  Future<void> _pickImage()async{
   try{
@@ -133,6 +138,7 @@ class _PosterToolState extends State<_PosterTool>{
     'ai-creative-studio',
     body:{
      'generationType':generationType,
+     'videoDuration':videoDuration,
      'mode':creativeMode,
      'prompt':prompt,
      'imageBase64':referenceImage==null?null:base64Encode(referenceImage!),
@@ -192,13 +198,11 @@ class _PosterToolState extends State<_PosterTool>{
     setState(()=>generatedImage=base64Decode(encoded));
    }
    if(mounted){
-    final remaining=data['freeRemaining'];
-    final coinCost=data['coinCost'];
-    final coinBalance=data['coinBalance'];
-    final usage=coinCost is num && coinCost>0
-      ? 'इस जनरेशन में ${coinCost.toInt()} कॉइन इस्तेमाल हुए। बाकी कॉइन: ${coinBalance is num?coinBalance.toInt():0}.'
-      : 'इस महीने के फ्री जनरेशन बाकी: ${remaining is num?remaining.toInt():0}';
-    setState(()=>usageMessage=usage);
+    final balance=data['walletBalancePaise'];
+    if(balance is num)walletBalancePaise=balance.toInt();
+    await _loadWalletBalance();
+    final amount=generationType=='image'?6:(videoDuration==5?50:100);
+    setState(()=>usageMessage='इस जनरेशन की लागत ₹$amount है। बाकी वॉलेट बैलेंस: ₹${(walletBalancePaise/100).toStringAsFixed(2)}');
    }
   }catch(e){
    if(mounted)setState(()=>error='जनरेशन नहीं हो पाया: ${e.toString().replaceFirst('Exception: ','')}');
@@ -220,8 +224,14 @@ class _PosterToolState extends State<_PosterTool>{
  }
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children:[
   Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF4338CA),Color(0xFF9333EA),Color(0xFFEC4899)]),borderRadius:BorderRadius.circular(22)),child:const Row(children:[Icon(Icons.auto_awesome,color:Colors.white,size:32),SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('AI Creative Studio',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)),Text('AI से फोटो और पोस्टर बनाएँ',style:TextStyle(color:Colors.white70,fontSize:12))]))])),
-  const SizedBox(height:16),
+  const SizedBox(height:12),
+  Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xFFEFF6FF),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFD8E5FA))),child:Row(children:[const Icon(Icons.account_balance_wallet_outlined,color:Color(0xFF3347A8)),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('आपका रुपये वाला वॉलेट',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:Color(0xFF43516E))),Text('₹${(walletBalancePaise/100).toStringAsFixed(2)}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Color(0xFF25205C)))])),Text(generationType=='image'?'फोटो ₹6':'वीडियो ₹${videoDuration==5?50:100}',style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF16864B)))])),
+  const SizedBox(height:12),
   SegmentedButton<String>(segments:const [ButtonSegment(value:'image',label:Text('फोटो / पोस्टर'),icon:Icon(Icons.image_outlined)),ButtonSegment(value:'video',label:Text('वीडियो'),icon:Icon(Icons.video_library_outlined))],selected:{generationType},onSelectionChanged:(v)=>setState(()=>generationType=v.first)),
+  if(generationType=='video')...[
+   const SizedBox(height:10),
+   SegmentedButton<int>(segments:const [ButtonSegment(value:5,label:Text('5 सेकंड • ₹50')),ButtonSegment(value:10,label:Text('10 सेकंड • ₹100'))],selected:{videoDuration},onSelectionChanged:(v)=>setState(()=>videoDuration=v.first)),
+  ],
   const SizedBox(height:10),
   SegmentedButton<String>(segments:const [ButtonSegment(value:'creative',label:Text('अपनी पसंद का')),ButtonSegment(value:'shop',label:Text('दुकान / बिजनेस'))],selected:{creativeMode},onSelectionChanged:(v)=>setState(()=>creativeMode=v.first)),
   const SizedBox(height:12),
