@@ -434,8 +434,9 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     final prefs = await SharedPreferences.getInstance();
     _studentName = prefs.getString(_learnerProfileKey + '_name') ?? '';
     _studentClass = prefs.getString(_learnerProfileKey + '_class') ?? '';
-    _learningMode = prefs.getString(_learnerProfileKey + '_mode') ?? (_classOptions.contains(_studentClass) ? 'school' : 'skills');
+    _learningMode = prefs.getString(_learnerProfileKey + '_mode') ?? (_studentClass.isEmpty || _classOptions.contains(_studentClass) ? 'school' : 'skills');
     if (_learningMode == 'school' && !_classOptions.contains(_studentClass)) _studentClass = '';
+    if (_learningMode == 'skills') _studentClass = '';
     _language = prefs.getString(_learnerProfileKey + '_language') ?? (widget.english ? 'English' : 'Hindi');
     _otherLearningGoal = prefs.getString(_learnerProfileKey + '_other') ?? '';
     _learningGoals
