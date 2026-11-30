@@ -520,7 +520,9 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                     DropdownMenuItem(value: 'English', child: Text('English')),
                   ],
                   onChanged: (value) {
-                    if (value != null) setDialogState(() => selectedLanguage = value);
+                    if (value != null) {
+                      setDialogState(() => selectedLanguage = value);
+                    }
                   },
                 ),
                 const SizedBox(height: 16),
@@ -536,10 +538,12 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                     DropdownMenuItem(value: 'skills', child: Text('स्किल / टेक्निकल / नौकरी की तैयारी')),
                   ],
                   onChanged: (value) {
-                    if (value != null) setDialogState(() {
+                    if (value != null) {
+                      setDialogState(() {
                       selectedMode = value;
                       goals.clear();
-                    });
+                      });
+                    }
                   },
                 ),
                 const SizedBox(height: 16),
@@ -554,10 +558,12 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                     decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'कक्षा'),
                     items: _classOptions.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
                     onChanged: (value) {
-                      if (value != null) setDialogState(() {
+                      if (value != null) {
+                      setDialogState(() {
                         selectedClass = value;
                         goals.removeWhere((goal) => !_subjectOptionsForClass(value).contains(goal));
                       });
+                    }
                     },
                   ),
                   if (selectedClass != null) ...[
