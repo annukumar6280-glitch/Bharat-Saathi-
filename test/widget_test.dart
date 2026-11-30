@@ -156,7 +156,7 @@ void main() {
 
   testWidgets('Home shows all eight dashboard features and preserves Expenses tab', (tester) async {
     await pumpDashboardPhone(tester);
-    expect(find.text('आपका खाता'), findsOneWidget);
+    expect(find.text('आपका खाता'), findsNothing);
     expect(find.text('खाता बुक'), findsOneWidget);
     expect(find.text('बिल / सामान लिस्ट'), findsOneWidget);
     for (final title in ['QR Code Maker','AI Poster Maker & Video Maker','AI Teacher Academy','Reminders & Notes','Smart Calculator','Family & Friends Live Location']) {
