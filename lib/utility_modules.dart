@@ -165,7 +165,7 @@ class _PosterToolState extends State<_PosterTool>{
      if(statusData['error']!=null)throw Exception(statusData['error'].toString());
      final status=statusData['status']?.toString()??'IN_PROGRESS';
      if(status=='COMPLETED'){videoUrl=statusData['videoUrl']?.toString();break;}
-     if(status=='FAILED')throw Exception('वीडियो नहीं बन पाया। आपके कॉइन वापस कर दिए गए हैं।');
+     if(status=='FAILED')throw Exception('वीडियो नहीं बन पाया। खर्च की गई राशि रुपये वाले वॉलेट में वापस कर दी गई है।');
     }
     if(videoUrl==null||videoUrl.isEmpty)throw Exception('वीडियो अभी प्रोसेस हो रहा है। जॉब सर्वर पर जारी रह सकती है; थोड़ी देर बाद फिर कोशिश करें।');
     final httpClient=HttpClient();
