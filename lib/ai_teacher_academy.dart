@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'ai_teacher_curriculum.dart';
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:model_viewer_plus/model_viewer_plus.dart';
 
 class AiTeacherAcademyPage extends StatefulWidget {
   final bool supabaseAvailable;
@@ -1292,214 +1292,55 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   }
 }
 
-class AnimatedTeacherAvatar extends StatefulWidget {
+class AnimatedTeacherAvatar extends StatelessWidget {
   final bool speaking;
   final bool listening;
-  const AnimatedTeacherAvatar({super.key, required this.speaking, required this.listening});
+  const AnimatedTeacherAvatar({
+    super.key,
+    required this.speaking,
+    required this.listening,
+  });
 
-  @override
-  State<AnimatedTeacherAvatar> createState() => _AnimatedTeacherAvatarState();
-}
-
-class _AnimatedTeacherAvatarState extends State<AnimatedTeacherAvatar>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _motion = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1800),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _motion.dispose();
-    super.dispose();
-  }
+  // A rigged GLB character with built-in full-body animation clips.
+  // The animation switches with the live teacher state.
+  static const String _modelUrl =
+      'https://modelviewer.dev/shared-assets/models/RobotExpressive.glb';
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _motion,
-      builder: (context, child) => SizedBox(
-        height: 280,
-        width: 230,
-        child: CustomPaint(
-          painter: _TeacherFacePainter(
-            mouthOpen: widget.speaking ? .22 + _motion.value * .42 : widget.listening ? .08 : 0,
-            listening: widget.listening,
-            speaking: widget.speaking,
-            phase: _motion.value,
-          ),
-        ),
+    final animation = speaking
+        ? 'Wave'
+        : listening
+            ? 'Yes'
+            : 'Idle';
+
+    return SizedBox(
+      height: 280,
+      width: 230,
+      child: ModelViewer(
+        key: ValueKey<String>('ai-teacher-$animation'),
+        src: _modelUrl,
+        alt: 'Animated 3D AI teacher character',
+        backgroundColor: const Color(0x00000000),
+        autoPlay: true,
+        animationName: animation,
+        animationCrossfadeDuration: 350,
+        cameraControls: true,
+        disableZoom: true,
+        disablePan: true,
+        disableTap: true,
+        autoRotate: false,
+        cameraOrbit: '0deg 75deg 2.8m',
+        cameraTarget: '0m 1m 0m',
+        fieldOfView: '30deg',
+        environmentImage: 'neutral',
+        exposure: 1.05,
+        shadowIntensity: 0.8,
+        shadowSoftness: 0.9,
+        loading: Loading.eager,
+        reveal: Reveal.auto,
+        debugLogging: false,
       ),
     );
   }
-}
-
-/// A layered, shaded 2.5D avatar painted locally in Flutter. It uses lighting,
-/// gradients, depth shadows and subtle head movement; it does not require a
-/// paid streaming-avatar service or a downloaded 3D model.
-class _TeacherFacePainter extends CustomPainter {
-  final double mouthOpen;
-  final bool listening;
-  final bool speaking;
-  final double phase;
-  const _TeacherFacePainter({
-    required this.mouthOpen,
-    required this.listening,
-    required this.speaking,
-    required this.phase,
-  });
-
-  Paint _gradient(Rect rect, List<Color> colors, {Alignment begin = Alignment.topLeft, Alignment end = Alignment.bottomRight}) {
-    return Paint()
-      ..isAntiAlias = true
-      ..shader = LinearGradient(begin: begin, end: end, colors: colors).createShader(rect);
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final bob = math.sin(phase * math.pi) * 2.2;
-    final tilt = (phase - .5) * .16;
-    canvas.save();
-    canvas.translate(cx, size.height * .47 + bob);
-    canvas.translate(-cx, -size.height * .47);
-
-    // Soft studio halo and shoulders.
-    final halo = Paint()
-      ..color = const Color(0xFF8EA8FF).withValues(alpha: .10 + (speaking ? phase * .08 : 0))
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13);
-    canvas.drawCircle(Offset(cx, 87), 84, halo);
-
-    final shoulderRect = Rect.fromCenter(center: Offset(cx, 225), width: 208, height: 116);
-    canvas.drawOval(shoulderRect.shift(const Offset(0, 5)), Paint()..color = const Color(0x220D1740)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
-    canvas.drawOval(shoulderRect, _gradient(shoulderRect, const [Color(0xFF7189E8), Color(0xFF3549A8), Color(0xFF1D2D70)]));
-    final shirt = Path()
-      ..moveTo(cx - 43, 160)
-      ..lineTo(cx - 23, 143)
-      ..quadraticBezierTo(cx, 158, cx + 23, 143)
-      ..lineTo(cx + 43, 160)
-      ..lineTo(cx + 54, 280)
-      ..lineTo(cx - 54, 280)
-      ..close();
-    canvas.drawPath(shirt, _gradient(Rect.fromLTWH(cx - 58, 140, 116, 140), const [Color(0xFFF8FAFF), Color(0xFFD6E0FF), Color(0xFF9EAFE8)]));
-
-    // Neck with a cast shadow.
-    final neck = Rect.fromCenter(center: Offset(cx, 139), width: 38, height: 48);
-    canvas.drawRRect(RRect.fromRectAndRadius(neck.shift(const Offset(2, 3)), const Radius.circular(13)), Paint()..color = const Color(0x553D241D));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(neck, const Radius.circular(13)),
-      _gradient(neck, const [Color(0xFFFFE0C8), Color(0xFFD99A77), Color(0xFFB97559)]),
-    );
-
-    // The torso stays steady while the head turns naturally from side to side.
-    canvas.save();
-    canvas.translate(cx, 88);
-    canvas.rotate(tilt);
-    canvas.translate(-cx, -88);
-
-    // Ears sit behind the face.
-    for (final side in [-1.0, 1.0]) {
-      final ear = Rect.fromCenter(center: Offset(cx + side * 48, 91), width: 22, height: 34);
-      canvas.drawOval(ear, _gradient(ear, const [Color(0xFFFFD9C0), Color(0xFFC98367)]));
-      canvas.drawOval(ear.deflate(7), Paint()..color = const Color(0xFFB96F58).withValues(alpha: .65));
-    }
-
-    // Face silhouette and layered skin lighting create rounded depth.
-    final face = Rect.fromCenter(center: Offset(cx, 88), width: 96, height: 119);
-    canvas.drawOval(face.shift(const Offset(2, 5)), Paint()..color = const Color(0x66351F1A)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
-    canvas.drawOval(face, _gradient(face, const [
-      Color(0xFFFFE9D8), Color(0xFFFFD6BA), Color(0xFFE8AD8E), Color(0xFFC98468),
-    ], begin: Alignment.topLeft, end: Alignment.bottomRight));
-    final faceLight = Rect.fromCenter(center: Offset(cx - 17, 76), width: 52, height: 91);
-    canvas.drawOval(faceLight, Paint()
-      ..shader = RadialGradient(colors: [const Color(0xFFFFF5E9).withValues(alpha: .62), const Color(0x00FFF5E9)]).createShader(faceLight));
-
-    // Hair cap with side volume and highlighted strands.
-    final hair = Path()
-      ..moveTo(cx - 49, 82)
-      ..quadraticBezierTo(cx - 55, 13, cx - 4, 21)
-      ..quadraticBezierTo(cx + 43, 7, cx + 51, 62)
-      ..lineTo(cx + 47, 83)
-      ..quadraticBezierTo(cx + 28, 54, cx + 6, 53)
-      ..quadraticBezierTo(cx - 19, 69, cx - 49, 82)
-      ..close();
-    canvas.drawPath(hair, _gradient(const Rect.fromLTWH(52, 14, 104, 76), const [
-      Color(0xFF34436E), Color(0xFF172342), Color(0xFF080F24),
-    ]));
-    final hairShine = Paint()
-      ..color = const Color(0xFF9BAAD8).withValues(alpha: .42)
-      ..strokeWidth = 2.1
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(Path()
-      ..moveTo(cx - 31, 46)
-      ..quadraticBezierTo(cx - 15, 23, cx + 9, 30)
-      ..moveTo(cx - 20, 54)
-      ..quadraticBezierTo(cx - 4, 36, cx + 20, 39), hairShine);
-
-    // Eyebrows, eyes, irises and catchlights.
-    for (final side in [-1.0, 1.0]) {
-      final ex = cx + side * 20;
-      final brow = Paint()..color = const Color(0xFF49302A)..strokeWidth = 3.2..strokeCap = StrokeCap.round;
-      canvas.drawLine(Offset(ex - 8, 76), Offset(ex + 7, 74), brow);
-      final eyeRect = Rect.fromCenter(center: Offset(ex, 88), width: 17, height: listening ? 3.5 : 10);
-      canvas.drawOval(eyeRect, Paint()..color = const Color(0xFFFFFEFA));
-      if (!listening) {
-        canvas.drawCircle(Offset(ex + 1, 88), 4.2, Paint()..color = const Color(0xFF68463A));
-        canvas.drawCircle(Offset(ex + 1, 88), 2.1, Paint()..color = const Color(0xFF171B2C));
-        canvas.drawCircle(Offset(ex - .5, 86.3), 1.35, Paint()..color = Colors.white);
-      }
-    }
-
-    // Nose bridge and soft shadow.
-    final nose = Path()
-      ..moveTo(cx, 88)
-      ..quadraticBezierTo(cx - 2, 103, cx - 5, 108)
-      ..quadraticBezierTo(cx, 113, cx + 6, 108);
-    canvas.drawPath(nose, Paint()..color = const Color(0xFFB8755C)..style = PaintingStyle.stroke..strokeWidth = 2.1..strokeCap = StrokeCap.round);
-    canvas.drawOval(Rect.fromCenter(center: Offset(cx - 2, 109), width: 5, height: 2.5), Paint()..color = const Color(0xFFFFE6D6).withValues(alpha: .7));
-
-    // Cheeks and mouth.
-    for (final side in [-1.0, 1.0]) {
-      final cheek = Rect.fromCenter(center: Offset(cx + side * 30, 111), width: 16, height: 8);
-      canvas.drawOval(cheek, Paint()
-        ..shader = RadialGradient(colors: [const Color(0xFFE98E83).withValues(alpha: .36), const Color(0x00E98E83)]).createShader(cheek));
-    }
-    final mouthCenter = Offset(cx, 124);
-    if (mouthOpen > .03) {
-      final mouth = Rect.fromCenter(center: mouthCenter, width: 19, height: 4 + mouthOpen * 14);
-      canvas.drawOval(mouth.shift(const Offset(0, 1.5)), Paint()..color = const Color(0xFF8C3545));
-      canvas.drawOval(mouth, _gradient(mouth, const [Color(0xFF4E1829), Color(0xFFB84C60)]));
-      if (mouth.height > 8) {
-        canvas.drawRRect(RRect.fromRectAndRadius(
-          Rect.fromLTWH(mouth.left + 3, mouth.top + 1, mouth.width - 6, 3.2),
-          const Radius.circular(2),
-        ), Paint()..color = const Color(0xFFFFF7EF));
-      }
-    } else {
-      final smile = Path()
-        ..moveTo(cx - 10, 122)
-        ..quadraticBezierTo(cx, 132, cx + 10, 122);
-      canvas.drawPath(smile, Paint()..color = const Color(0xFF9C4B4D)..style = PaintingStyle.stroke..strokeWidth = 2.2..strokeCap = StrokeCap.round);
-    }
-
-    canvas.restore();
-
-    // Subtle light rim around the head while the teacher is speaking.
-    if (speaking) {
-      final ring = Paint()
-        ..color = const Color(0xFF8DA2FF).withValues(alpha: .20 + phase * .18)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.2;
-      canvas.drawOval(Rect.fromCenter(center: Offset(cx, 88), width: 111 + phase * 2, height: 133), ring);
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _TeacherFacePainter oldDelegate) =>
-      oldDelegate.mouthOpen != mouthOpen ||
-      oldDelegate.listening != listening ||
-      oldDelegate.speaking != speaking ||
-      oldDelegate.phase != phase;
 }
