@@ -81,6 +81,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   Timer? _voiceTimer;
   bool _speechInitialized = false, _listening = false, _speaking = false;
   bool _voiceConversationMode = false;
+  bool _micPointerHeld = false;
   int _voiceUsedSeconds = 0;
   int _voiceDailyLimitSeconds = 300;
   String? _voiceMessage;
@@ -877,7 +878,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       final row = result.first as Map;
       final used = (row['used_seconds'] as num?)?.toInt() ?? 0;
       await prefs.setInt(_voiceUsageKey, used.clamp(0, 1200));
-      if (mounted) setState(() => _voiceUsedSeconds = used.clamp(0, 300));
+      if (mounted) setState(() { _voiceUsedSeconds = used.clamp(0, 1200); _voiceDailyLimitSeconds = ((row['daily_limit_seconds'] as num?)?.toInt() ?? 300).clamp(300, 1200); });
       return true;
     } catch (_) {
       if (mounted) setState(() => _voiceMessage = 'वॉइस सीमा जाँचने के लिए इंटरनेट कनेक्शन जरूरी है।');
@@ -928,7 +929,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   }
 
   Future<void> _startVoiceInput() async {
-    if (_listening) { _voiceConversationMode = false; await _speech.stop(); await _finishVoiceSession(); return; }
+    if (_listening) return;
     if (!await _refreshVoiceUsageFromServer()) return;
     if (!mounted) return;
     final remaining = _voiceRemaining;
@@ -987,10 +988,17 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
           pauseFor: const Duration(seconds: 5),
         ),
       );
+      if (!_micPointerHeld) await _releaseVoiceInput();
     } catch (_) {
       await _finishVoiceSession();
       if (mounted) setState(() => _voiceMessage = 'माइक्रोफोन शुरू नहीं हो पाया।');
     }
+  }
+
+  Future<void> _releaseVoiceInput() async {
+    if (!_listening) return;
+    await _speech.stop();
+    await _finishVoiceSession();
   }
 
   void _submitVoiceQuestion() {
@@ -1012,10 +1020,6 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     final answer = _answer;
     if (answer == null || answer.isEmpty) return;
     try {
-      if (_voiceRemaining <= 0) {
-        if (mounted) setState(() => _voiceMessage = 'आज की 5 मिनट की वॉइस सीमा पूरी हो गई है।');
-        return;
-      }
       await _tts.setLanguage(widget.english ? 'en-IN' : 'hi-IN');
       if (!mounted) return;
       await _tts.setSpeechRate(0.45);
@@ -1164,10 +1168,24 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _asking ? null : _startVoiceInput,
-                    icon: Icon(_listening ? Icons.stop_circle_outlined : Icons.mic_rounded),
-                    label: Text(_listening ? 'सुनना बंद करें' : 'बोलकर सवाल पूछें'),
+                  child: Listener(
+                    onPointerDown: (_) {
+                      _micPointerHeld = true;
+                      if (!_asking && !_listening) _startVoiceInput();
+                    },
+                    onPointerUp: (_) {
+                      _micPointerHeld = false;
+                      if (_listening) _releaseVoiceInput();
+                    },
+                    onPointerCancel: (_) {
+                      _micPointerHeld = false;
+                      if (_listening) _releaseVoiceInput();
+                    },
+                    child: FilledButton.icon(
+                      onPressed: () {},
+                      icon: Icon(_listening ? Icons.mic_rounded : Icons.mic_none_rounded),
+                      label: Text(_listening ? 'बोलते समय माइक दबाकर रखें • छोड़ते ही रुकेगा' : 'बोलने के लिए माइक दबाकर रखें'),
+                    ),
                   ),
                 ),
                 if (_voiceMessage != null)
