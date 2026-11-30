@@ -1,5 +1,3 @@
-// ignore_for_file: unused_element
-
 import 'dart:convert';
 import 'ai_teacher_curriculum.dart';
 import 'dart:async';
@@ -30,7 +28,6 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   String _voiceRecognizedText = '';
   bool _voiceQuestionSubmitted = false;
   Timer? _voiceFinalizeTimer;
-  final _studentNameController = TextEditingController();
   String _studentName = '';
   String _studentClass = '';
   String _learningPath = 'school';
@@ -72,6 +69,14 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   }
 
   List<String> _availableLearningOptions(String studyClass, {String? path}) => (path ?? _learningPath) == 'school' ? _subjectOptionsForClass(studyClass) : _skillCourseOptions;
+
+  String _courseForGoal(String goal) {
+    if (goal == 'अंग्रेज़ी' || goal == 'English') return 'English Skills';
+    if (goal == 'कंप्यूटर' || goal == 'डिजिटल स्किल' || goal == 'कोडिंग और प्रोग्रामिंग' || goal == 'कंप्यूटर साइंस') return 'Computer & Digital Skills';
+    if (goal == 'सामान्य ज्ञान' || goal == 'गणित' || goal == 'विज्ञान' || goal == 'सामान्य विज्ञान') return 'Maths & General Knowledge';
+    if (goal == 'बिजनेस और उद्यमिता' || goal == 'व्यवसाय अध्ययन' || goal == 'लेखांकन') return 'Business Skills';
+    return goal;
+  }
   static const _classOptions = <String>[
     'कक्षा 1', 'कक्षा 2', 'कक्षा 3', 'कक्षा 4', 'कक्षा 5', 'कक्षा 6',
     'कक्षा 7', 'कक्षा 8', 'कक्षा 9', 'कक्षा 10', 'कक्षा 11', 'कक्षा 12',
@@ -109,34 +114,6 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   ({String title, List<String> lessons}) get _selectedPart =>
       _selectedParts.firstWhere((part) => part.title == _part,
           orElse: () => _selectedParts.first);
-
-  static const _lessonContent = <String, String>{
-    'Self introduction': 'अपना परिचय देने का क्रम सीखें: अभिवादन, नाम, शहर, काम या पढ़ाई और धन्यवाद। उदाहरण: “Hello, my name is Ravi. I live in Lucknow. I am a student.”',
-    'Asking questions': 'What, Where, When, Who और How से सवाल बनाना सीखें। उदाहरण: “Where do you live?” और “What do you do?” सवाल के अंत में question mark (?) लगाएँ।',
-    'Tenses': 'Present में अभी या रोज़ होने वाला काम, Past में बीता हुआ काम और Future में आगे होने वाला काम बताते हैं। उदाहरण: I work, I worked, I will work.',
-    'Daily vocabulary': 'रोज़मर्रा के शब्द विषय के अनुसार सीखें: घर, भोजन, यात्रा, समय और खरीदारी। हर नए शब्द से एक छोटा वाक्य बनाएँ और उसे बोलकर दोहराएँ।',
-    'Reading practice': 'छोटे अंग्रेज़ी पैराग्राफ धीरे पढ़ें। पहले मुख्य विचार समझें, फिर नए शब्दों का अर्थ देखें और अंत में दो वाक्यों में सार बताएं।',
-    'Sentence writing': 'वाक्य में कर्ता, क्रिया और बाकी जानकारी का सही क्रम रखें। उदाहरण: “I read a book.” वाक्य का पहला अक्षर बड़ा और अंत में उचित विराम चिह्न रखें।',
-    'Messages & emails': 'संदेश में अभिवादन, मुख्य बात और विनम्र समापन रखें। ईमेल में विषय (Subject) लिखें और भेजने से पहले नाम, तारीख तथा spelling जाँचें।',
-    'Parts of a computer': 'CPU कंप्यूटर के निर्देशों को प्रोसेस करता है, Monitor जानकारी दिखाता है, Keyboard इनपुट देता है और Printer कागज़ पर आउटपुट देता है।',
-    'Keyboard and mouse': 'Keyboard से अक्षर और अंक टाइप करें। Enter नई पंक्ति/कमांड, Backspace पिछला अक्षर हटाता है और mouse से क्लिक, डबल-क्लिक तथा drag किया जाता है।',
-    'Files and folders': 'File में दस्तावेज़ या फोटो जैसी जानकारी रहती है। Folder फाइलों को व्यवस्थित रखता है। अर्थपूर्ण नाम दें, सही जगह सेव करें और जरूरी फाइल का backup रखें।',
-    'Word processing': 'Word processor में दस्तावेज़ टाइप, edit और format करें। Heading, font size, alignment और Save का उपयोग करें; Print से कागज़ पर प्रति निकाल सकते हैं।',
-    'Spreadsheets': 'Spreadsheet में data rows और columns में रखें। Cell में संख्या या text लिखें। SUM जैसे formula से जोड़ करें और तालिका को साफ headings दें।',
-    'Internet basics': 'Internet कई नेटवर्कों को जोड़ता है। Browser से वेबसाइट खोलें और search engine से जानकारी खोजें। सही जानकारी के लिए भरोसेमंद स्रोत और तारीख जाँचें।',
-    'Money calculations': 'दुकान या घर के हिसाब में कुल कीमत, बाकी पैसे और छूट निकालें। उदाहरण: ₹100 की वस्तु पर ₹20 छूट हो तो भुगतान ₹80 होगा।',
-    'Addition and subtraction': 'जोड़ से कुल मात्रा निकालें और घटाव से अंतर या बाकी राशि। उदाहरण: 25 + 15 = 40 और 50 − 20 = 30।',
-    'Multiplication and division': 'गुणा बराबर समूहों का तेज जोड़ है। भाग से वस्तुओं को बराबर बाँटते हैं। उदाहरण: 6 × 4 = 24 और 24 ÷ 6 = 4।',
-    'Fractions and decimals': 'भिन्न किसी पूरी वस्तु के हिस्से को दिखाती है। 1/2 आधा और 1/4 चौथाई है। दशमलव 0.5 भी आधे के बराबर है।',
-    'Ratio and proportion': 'अनुपात दो मात्राओं की तुलना करता है। 2:1 का अर्थ पहली मात्रा दूसरी से दोगुनी है। समान अनुपात को गुणा या भाग से बढ़ा/घटा सकते हैं।',
-    'Science and geography': 'विज्ञान में पदार्थ, ऊर्जा और जीवों का अध्ययन होता है। भूगोल में पृथ्वी, महाद्वीप, महासागर, मौसम और स्थानों का अध्ययन करते हैं।',
-    'Business planning': 'व्यवसाय शुरू करने से पहले ग्राहक, जरूरत, लागत, बिक्री मूल्य और शुरुआती पूँजी तय करें। छोटा बजट और सरल योजना लिखें।',
-    'Products and pricing': 'उत्पाद की कीमत तय करते समय खरीद लागत, पैकिंग, किराया और अन्य खर्च जोड़ें। फिर उचित मुनाफा रखें और ग्राहक को कीमत साफ बताएँ।',
-    'Sales skills': 'ग्राहक की जरूरत पूछें, उत्पाद का सही लाभ बताएँ, कीमत स्पष्ट रखें और बिना दबाव निर्णय लेने दें। बिक्री के बाद रसीद दें।',
-    'Customer service': 'ग्राहक की शिकायत ध्यान से सुनें, समस्या दोहराकर पुष्टि करें और समय पर समाधान दें। वादा वही करें जिसे पूरा कर सकें।',
-    'Bookkeeping': 'हर लेन-देन की तारीख, विवरण, आय और खर्च लिखें। रसीद संभालें और रोज़ का कुल मिलान करें ताकि हिसाब सही रहे।',
-    'Budget and savings': 'आय और जरूरी खर्च लिखकर बजट बनाएँ। पहले आवश्यक खर्च रखें, फिर नियमित बचत अलग करें और अनावश्यक खर्च पहचानें।',
-  };
 
   static const _lessonQuizRows = <String, List<List<String>>>{
     'Self introduction': [
@@ -370,9 +347,8 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     _learningGoals
       ..clear()
       ..addAll(prefs.getStringList(_learnerProfileKey + '_goals') ?? <String>[]);
-    _studentNameController.text = _studentName;
     if (_learningGoals.isNotEmpty && !_learningGoals.contains(_topic)) {
-      _topic = _learningGoals.first;
+      _topic = _courseForGoal(_learningGoals.first);
       final parts = _courseParts[_topic] ?? const [];
       if (parts.isNotEmpty) {
         _part = parts.first.title;
@@ -450,8 +426,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
         _studentName=name;_studentClass=selectedPath=='school'?selectedClass:'';
         _learningPath=selectedPath;_teacherEnglish=selectedEnglish;_otherLearningGoal=other;
         _learningGoals..clear()..addAll(goals);
-        final raw=goals.first;
-        _topic=raw=='कंप्यूटर'||raw=='डिजिटल स्किल'||raw=='कोडिंग और प्रोग्रामिंग'?'Computer & Digital Skills':raw=='सामान्य ज्ञान'?'Maths & General Knowledge':raw=='बिजनेस और उद्यमिता'?'Business Skills':raw;
+        _topic=_courseForGoal(goals.first);
         final parts=_courseParts[_topic]??const[];
         _part=parts.isNotEmpty?parts.first.title:'आपकी पसंद का विषय';
         _lesson=parts.isNotEmpty?parts.first.lessons.first:'$_topic की शुरुआत से पढ़ाई';
@@ -494,38 +469,6 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       });
     }
   }
-
-  String _lessonSummary() {
-    final lessonContent = _lessonContent[_lesson];
-    if (lessonContent != null) return lessonContent;
-    if (!_courseParts.containsKey(_topic)) return '$_topic को $_studentClass के स्तर पर शुरुआत से सीखें। AI Teacher इस विषय का क्रमवार पाठ, उदाहरण, अभ्यास और टेस्ट तैयार करेगा।';
-    if (_topic == 'English Skills') {
-      if (_lesson == 'Daily conversation') {
-        return 'अभ्यास: इन पाँच बातचीतों को बोलकर दोहराएँ। टेस्ट में इन्हीं वाक्यों के जवाब पूछे जाएँगे।\\n'
-            '1. Hello, how are you? — I am fine, thank you. (आप कैसे हैं? — मैं ठीक हूँ, धन्यवाद।)\\n'
-            '2. What is your name? — My name is Ravi. (आपका नाम क्या है? — मेरा नाम रवि है।)\\n'
-            '3. Where are you from? — I am from India. (आप कहाँ से हैं? — मैं भारत से हूँ।)\\n'
-            '4. What do you do? — I am a student. (आप क्या करते हैं? — मैं विद्यार्थी हूँ।)\\n'
-            '5. Nice to meet you. — Nice to meet you too. (आपसे मिलकर अच्छा लगा। — मुझे भी।)';
-      }
-      if (_lesson == 'Grammar basics') return 'I के साथ am, he/she/it के साथ is और you/we/they के साथ are आता है। उदाहरण: “I am ready.”, “She is happy.”, “They are here.”';
-      return 'छोटे और साफ वाक्य लिखें। वाक्य का पहला अक्षर बड़ा रखें और अंत में full stop या question mark लगाएँ। लिखने के बाद spelling जाँचें।';
-    }
-    if (_topic == 'Computer & Digital Skills') {
-      if (_lesson == 'Computer basics') return 'Keyboard से लिखते हैं, mouse से चुनते हैं, monitor पर परिणाम देखते हैं और printer कागज़ पर छापता है। फाइल को सही नाम और folder में सेव करें।';
-      if (_lesson == 'Internet safety') return 'OTP, UPI PIN और password किसी को न बताएँ। अनजान लिंक न खोलें। बैंक या सरकारी सहायता के नाम पर स्क्रीन शेयर न करें।';
-      return 'UPI भुगतान से पहले स्क्रीन पर प्राप्तकर्ता का नाम जाँचें। पैसा पाने के लिए UPI PIN नहीं डालना पड़ता। PIN डालने का अर्थ आम तौर पर पैसा भेजने की अनुमति देना है।';
-    }
-    if (_topic == 'Maths & General Knowledge') {
-      if (_lesson == 'Percentages') return 'प्रतिशत का अर्थ प्रति 100 है। 200 का 25% = 200 × 25 ÷ 100 = 50। छूट और GST में प्रतिशत का उपयोग होता है।';
-      if (_lesson == 'General knowledge') return 'आज के पाँच तथ्य याद करें: भारत की राजधानी नई दिल्ली है; राष्ट्रीय पशु बाघ है; राष्ट्रीय पक्षी मोर है; सौरमंडल का सबसे बड़ा ग्रह बृहस्पति है; पानी का रासायनिक सूत्र H₂O है। टेस्ट में इन्हीं तथ्यों से सवाल होंगे।';
-      return 'गणित में सवाल को छोटे चरणों में बाँटें। जोड़, घटाव, गुणा और भाग के बाद उत्तर का अनुमान लगाकर जाँच करें।';
-    }
-    if (_lesson == 'Customer handling') return 'ग्राहक की बात ध्यान से सुनें, जरूरत दोहराकर पुष्टि करें, कीमत और समय साफ बताएँ और शिकायत का सम्मानपूर्वक समाधान करें।';
-    if (_lesson == 'Profit and loss') return 'मुनाफा = बिक्री मूल्य − कुल लागत। यदि बिक्री मूल्य लागत से कम है तो नुकसान होता है। किराया, पैकिंग और डिलीवरी जैसी लागत भी जोड़ें।';
-    return 'इस विषय की पूरी पढ़ाई आपके चुने हुए स्तर के अनुसार AI Teacher तैयार करेगा। “पूरा लेसन सीखें” दबाएँ और शुरुआत से उदाहरणों सहित पढ़ना शुरू करें।';
-  }
-
 
   String get _quizSeenKey => 'bs_ai_teacher_seen_questions_' + _accountId + '_' + _topic + '_' + _part + '_' + _lesson;
 
@@ -717,7 +660,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       if(cached!=null){bank=(jsonDecode(cached) as List).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();}
       else{try{bank=await _generateQuizForLesson(daily:true);await prefs.setString(_dailyQuizKey,jsonEncode(bank));}
         catch(error){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('आज का टेस्ट तैयार नहीं हो पाया: $error')));return;}}
-    }else if(_lessonQuizRows.containsKey(_lesson)){bank=_questionsForLesson();}
+    }else if(_lessonQuizRows.containsKey(_lesson) && !_teacherEnglish){bank=_questionsForLesson();}
     else{try{bank=await _generateQuizForLesson();
       } catch (error) {
         if (mounted) {
@@ -1002,7 +945,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
         }
       }
       if(!mounted)return;setState(()=>_speaking=true);
-      final chunks=text.replaceAll(RegExp(r'([.!?।])\s*'),r'$1' + '\n').split('\n').map((v)=>v.trim()).where((v)=>v.isNotEmpty);
+      final chunks=text.replaceAllMapped(RegExp(r'([.!?।])\s*'),(m)=>'${m[1]}\n').split('\n').map((v)=>v.trim()).where((v)=>v.isNotEmpty);
       for(final chunk in chunks){if(!mounted)break;await _tts.speak(chunk);await Future<void>.delayed(const Duration(milliseconds:180));}
       if(mounted)setState(()=>_speaking=false);
     }catch(_){if(mounted)setState(() { _speaking=false; _voiceMessage='इस फोन में चुनी गई भाषा की आवाज़ उपलब्ध नहीं है।'; });}
@@ -1035,12 +978,13 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     _speech.cancel();
     _tts.stop();
     _question.dispose();
-    _studentNameController.dispose();
     super.dispose();
   }
 
   Future<void> _teachFullLesson() async {
-    _question.text = 'मुझे $_topic विषय को ${_studentClass.isEmpty ? 'शुरुआती स्तर' : _studentClass + ' के स्तर'} के अनुसार बिल्कुल शुरुआत से विस्तार से पढ़ाइए। पहले सीखने के लक्ष्य बताइए, फिर सरल परिभाषाएँ और जरूरी शब्द समझाइए, हर अवधारणा को क्रमवार उदाहरणों के साथ सिखाइए, जहाँ लागू हो वहाँ हल किए हुए सवाल या व्यावहारिक चरण दिखाइए, आम गलतियाँ और उनसे बचने के तरीके बताइए, फिर आसान से कठिन अभ्यास दीजिए। अंत में 5 जाँच प्रश्न और एक छोटा गृहकार्य दीजिए। उत्तर इतना पूरा हो कि विद्यार्थी बिना दूसरी वेबसाइट खोले इस लेसन का अध्ययन कर सके।';
+    _question.text = _teacherEnglish
+        ? 'Teach the complete lesson "$_lesson" in $_topic from the absolute basics for ${_studentClass.isEmpty ? 'a beginner learner' : _studentClass}. Explain objectives, key terms, concepts step by step, worked examples, practice, common mistakes, review questions and homework. Make it self-contained.'
+        : 'मुझे $_topic विषय का लेसन "$_lesson" ${_studentClass.isEmpty ? 'शुरुआती स्तर' : _studentClass + ' के स्तर'} के अनुसार बिल्कुल शुरुआत से विस्तार से पढ़ाइए। पहले सीखने के लक्ष्य, परिभाषाएँ, जरूरी शब्द, क्रमवार उदाहरण, व्यावहारिक अभ्यास, आम गलतियाँ, आसान से कठिन सवाल, अंत में 5 जाँच प्रश्न और गृहकार्य दीजिए। उत्तर पूरा और स्वयं में उपयोगी हो।';
     await _askTeacher();
   }
 
@@ -1130,7 +1074,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
             const SizedBox(height:10),
             DropdownButtonFormField<String>(initialValue:_learningGoals.contains(_topic)?_topic:(_learningGoals.isNotEmpty?_learningGoals.first:null),isExpanded:true,decoration:const InputDecoration(labelText:'विषय / स्किल',border:OutlineInputBorder()),
               items:_learningGoals.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
-              onChanged:(v){if(v==null)return;final mapped=v=='कंप्यूटर'||v=='डिजिटल स्किल'||v=='कोडिंग और प्रोग्रामिंग'?'Computer & Digital Skills':v=='सामान्य ज्ञान'?'Maths & General Knowledge':v=='बिजनेस और उद्यमिता'?'Business Skills':v;final ps=_courseParts[mapped]??const[];setState(() { _topic=mapped; _part=ps.isNotEmpty?ps.first.title:'आपकी पसंद का विषय'; _lesson=ps.isNotEmpty?ps.first.lessons.first:'$mapped की शुरुआत से पढ़ाई'; _answer=null; });}),
+              onChanged:(v){if(v==null)return;final mapped=_courseForGoal(v);final ps=_courseParts[mapped]??const[];setState(() { _topic=mapped; _part=ps.isNotEmpty?ps.first.title:'आपकी पसंद का विषय'; _lesson=ps.isNotEmpty?ps.first.lessons.first:'$mapped की शुरुआत से पढ़ाई'; _answer=null; });}),
             const SizedBox(height:8),
             DropdownButtonFormField<String>(initialValue:_selectedParts.any((p)=>p.title==_part)?_part:_selectedParts.first.title,isExpanded:true,decoration:const InputDecoration(labelText:'लेवल / भाग',border:OutlineInputBorder()),items:_selectedParts.map((p)=>DropdownMenuItem(value:p.title,child:Text(p.title))).toList(),onChanged:(v){if(v!=null)setState(() { _part=v; _lesson=_selectedParts.firstWhere((p)=>p.title==v).lessons.first; _answer=null; });}),
             const SizedBox(height:8),
