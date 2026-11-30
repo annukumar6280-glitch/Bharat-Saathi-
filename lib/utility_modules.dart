@@ -227,13 +227,13 @@ class _PosterToolState extends State<_PosterTool>{
   const SizedBox(height:12),
   Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xFFEFF6FF),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFD8E5FA))),child:Row(children:[const Icon(Icons.account_balance_wallet_outlined,color:Color(0xFF3347A8)),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('आपका रुपये वाला वॉलेट',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:Color(0xFF43516E))),Text('₹${(walletBalancePaise/100).toStringAsFixed(2)}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Color(0xFF25205C)))])),Text(generationType=='image'?'फोटो ₹6':'वीडियो ₹${videoDuration==5?50:100}',style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF16864B)))])),
   const SizedBox(height:12),
-  SegmentedButton<String>(segments:const [ButtonSegment(value:'image',label:Text('फोटो / पोस्टर'),icon:Icon(Icons.image_outlined)),ButtonSegment(value:'video',label:Text('वीडियो'),icon:Icon(Icons.video_library_outlined))],selected:{generationType},onSelectionChanged:(v)=>setState(()=>generationType=v.first)),
+  SingleChildScrollView(scrollDirection:Axis.horizontal,child:SegmentedButton<String>(segments:const [ButtonSegment(value:'image',label:Text('फोटो / पोस्टर'),icon:Icon(Icons.image_outlined)),ButtonSegment(value:'video',label:Text('वीडियो'),icon:Icon(Icons.video_library_outlined))],selected:{generationType},onSelectionChanged:(v)=>setState(()=>generationType=v.first))),
   if(generationType=='video')...[
    const SizedBox(height:10),
-   SegmentedButton<int>(segments:const [ButtonSegment(value:5,label:Text('5 सेकंड • ₹50')),ButtonSegment(value:10,label:Text('10 सेकंड • ₹100'))],selected:{videoDuration},onSelectionChanged:(v)=>setState(()=>videoDuration=v.first)),
+   SingleChildScrollView(scrollDirection:Axis.horizontal,child:SegmentedButton<int>(segments:const [ButtonSegment(value:5,label:Text('5 सेकंड • ₹50')),ButtonSegment(value:10,label:Text('10 सेकंड • ₹100'))],selected:{videoDuration},onSelectionChanged:(v)=>setState(()=>videoDuration=v.first))),
   ],
   const SizedBox(height:10),
-  SegmentedButton<String>(segments:const [ButtonSegment(value:'creative',label:Text('अपनी पसंद का')),ButtonSegment(value:'shop',label:Text('दुकान / बिजनेस'))],selected:{creativeMode},onSelectionChanged:(v)=>setState(()=>creativeMode=v.first)),
+  SingleChildScrollView(scrollDirection:Axis.horizontal,child:SegmentedButton<String>(segments:const [ButtonSegment(value:'creative',label:Text('अपनी पसंद का')),ButtonSegment(value:'shop',label:Text('दुकान / बिजनेस'))],selected:{creativeMode},onSelectionChanged:(v)=>setState(()=>creativeMode=v.first))),
   const SizedBox(height:12),
   if(creativeMode=='shop')...[
    const SizedBox(height:10),TextField(controller:shop,decoration:const InputDecoration(labelText:'दुकान / बिजनेस का नाम (वैकल्पिक)',prefixIcon:Icon(Icons.storefront))),
