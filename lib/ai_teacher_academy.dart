@@ -1305,12 +1305,10 @@ class AnimatedTeacherAvatar extends StatelessWidget {
   // A rigged GLB character with built-in full-body animation clips.
   // The animation switches with the live teacher state.
   static const String _modelUrl =
-      'https://www.innerscene.com/api/library/idle-standing-maya-3d-person-animated-22b686d6/download';
+      'https://files.innerscene.com/library/idle-standing-maya-3d-person-animated-22b686d6/c3dbeb4f797ae0f00fce/idle-standing-maya-3d-person-animated.glb';
 
   @override
   Widget build(BuildContext context) {
-    const animation = 'idle';
-
     return SizedBox(
       height: 280,
       width: 230,
@@ -1319,16 +1317,15 @@ class AnimatedTeacherAvatar extends StatelessWidget {
         alt: 'Animated 3D AI teacher character',
         backgroundColor: const Color(0x00000000),
         autoPlay: true,
-        animationName: animation,
         animationCrossfadeDuration: 350,
         cameraControls: true,
         disableZoom: true,
         disablePan: true,
         disableTap: true,
         autoRotate: false,
-        cameraOrbit: '0deg 75deg 2.8m',
-        cameraTarget: '0m 1m 0m',
-        fieldOfView: '30deg',
+        cameraOrbit: '0deg 75deg 2.5m',
+        cameraTarget: '0m 0.9m 0m',
+        fieldOfView: '35deg',
         environmentImage: 'neutral',
         exposure: 1.05,
         shadowIntensity: 0.8,
