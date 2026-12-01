@@ -90,7 +90,8 @@ class _PosterToolState extends State<_PosterTool>{
  final shop=TextEditingController(),phone=TextEditingController(),brief=TextEditingController();
  final posterKey=GlobalKey();
  final picker=ImagePicker();
- Uint8List? referenceImage,generatedImage,generatedVideo;
+ Uint8List? referenceImage,generatedImage,generatedVideo,videoReferenceImage,videoReferenceVideo;
+ String videoReferenceImageMime='image/jpeg',videoReferenceVideoMime='video/mp4',videoReferenceVideoName='';
  VideoPlayerController? videoController;
  String imageMime='image/jpeg',creativeMode='creative',generationType='image';
  int videoDuration=5, walletBalancePaise=0, _quoteSequence=0;
@@ -119,6 +120,8 @@ class _PosterToolState extends State<_PosterTool>{
   if(values is List&&values.isNotEmpty)return values.map((e)=>e.toString()).toList();
   return const <String>['9:16','16:9'];
  }
+ bool get supportsImageReference=>selectedVideoModel?['supportsImageReference']==true;
+ bool get supportsVideoReference=>selectedVideoModel?['supportsVideoReference']==true;
  String _providerDisplayName(dynamic provider){
   switch(provider?.toString()){
    case 'magic_hour': return 'Magic Hour';
@@ -152,6 +155,7 @@ class _PosterToolState extends State<_PosterTool>{
    videoDuration=durations.contains(5)?5:durations.first;
    selectedResolution=resolutions.isNotEmpty?resolutions.first:null;
    includeAudio=false;
+   videoReferenceImage=null;videoReferenceVideo=null;videoReferenceVideoName='';
    final ratios=(model['aspectRatios'] as List? ?? const ['9:16','16:9']).map((e)=>e.toString()).toList();
    selectedAspectRatio=ratios.contains('9:16')?'9:16':ratios.first;
    quotedPriceInr=null;
@@ -167,6 +171,10 @@ class _PosterToolState extends State<_PosterTool>{
    final response=await Supabase.instance.client.functions.invoke('video-model-catalog',body:{
     'action':'quote','provider':selectedVideoModel?['provider'],'modelId':selectedModelId,'durationSeconds':videoDuration,
     'resolution':selectedResolution??'720p','audio':includeAudio,
+    'referenceImageBase64':videoReferenceImage==null?null:base64Encode(videoReferenceImage!),
+    'referenceImageMimeType':videoReferenceImageMime,
+    'referenceVideoBase64':videoReferenceVideo==null?null:base64Encode(videoReferenceVideo!),
+    'referenceVideoMimeType':videoReferenceVideoMime,
    });
    final data=response.data;
    if(data is! Map||data['customerPriceInr']==null)throw Exception(data is Map?data['error']??'इस विकल्प की कीमत नहीं मिली।':'कीमत का response सही नहीं है।');
@@ -175,6 +183,26 @@ class _PosterToolState extends State<_PosterTool>{
   }catch(e){
    if(mounted&&sequence==_quoteSequence)setState(()=>quoteError=e.toString().replaceFirst('Exception: ',''));
   }finally{if(mounted&&sequence==_quoteSequence)setState(()=>priceLoading=false);}
+ }
+ Future<void> _pickVideoReferenceImage()async{
+  try{
+   final file=await picker.pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1600,maxHeight:1600);
+   if(file==null||!mounted)return;
+   final bytes=await file.readAsBytes();
+   if(bytes.length>12*1024*1024)throw Exception('फोटो 12 MB से छोटी चुनें।');
+   setState(()=>{videoReferenceImage=bytes,videoReferenceImageMime=file.mimeType??'image/jpeg',error=null});
+   await _quoteVideo();
+  }catch(e){if(mounted)setState(()=>error='रेफरेंस फोटो नहीं चुनी जा सकी: $e');}
+ }
+ Future<void> _pickVideoReference()async{
+  try{
+   final file=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:15));
+   if(file==null||!mounted)return;
+   final bytes=await file.readAsBytes();
+   if(bytes.length>20*1024*1024)throw Exception('रेफरेंस वीडियो 20 MB से छोटी चुनें।');
+   setState(()=>{videoReferenceVideo=bytes,videoReferenceVideoMime=file.mimeType??'video/mp4',videoReferenceVideoName=file.name,error=null});
+   await _quoteVideo();
+  }catch(e){if(mounted)setState(()=>error='रेफरेंस वीडियो नहीं चुनी जा सकी: $e');}
  }
  Future<void> _generateMagicHourVideo()async{
   if(brief.text.trim().isEmpty){setState(()=>error='बताएँ कि किस तरह का वीडियो बनाना है।');return;}
@@ -198,6 +226,10 @@ class _PosterToolState extends State<_PosterTool>{
     'action':'generate','provider':selectedVideoModel?['provider'],'modelId':selectedModelId,'durationSeconds':videoDuration,
     'resolution':selectedResolution??'720p','audio':includeAudio,
     'aspectRatio':selectedAspectRatio??'9:16','prompt':prompt,
+    'referenceImageBase64':videoReferenceImage==null?null:base64Encode(videoReferenceImage!),
+    'referenceImageMimeType':videoReferenceImageMime,
+    'referenceVideoBase64':videoReferenceVideo==null?null:base64Encode(videoReferenceVideo!),
+    'referenceVideoMimeType':videoReferenceVideoMime,
    });
    final data=response.data;
    if(data is! Map)throw Exception('AI सर्वर से सही response नहीं मिला।');
@@ -401,6 +433,19 @@ class _PosterToolState extends State<_PosterTool>{
       Text(selectedVideoModel!['audioNote']?.toString()??(selectedVideoModel!['supportsAudio']==true?'AI ऑडियो उपलब्ध':'इस मॉडल में native audio नहीं है'),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700)),
      ])),
      const SizedBox(height:10),
+     if(supportsImageReference)OutlinedButton.icon(
+      onPressed:generating?null:_pickVideoReferenceImage,
+      icon:const Icon(Icons.add_photo_alternate_outlined),
+      label:Text(videoReferenceImage==null?'रेफरेंस फोटो अपलोड करें':'रेफरेंस फोटो चुनी गई • बदलें'),
+     ),
+     if(videoReferenceImage!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.memory(videoReferenceImage!,height:110,fit:BoxFit.contain))),
+     if(supportsVideoReference)OutlinedButton.icon(
+      onPressed:generating?null:_pickVideoReference,
+      icon:const Icon(Icons.video_file_outlined),
+      label:Text(videoReferenceVideo==null?'रेफरेंस वीडियो अपलोड करें':'वीडियो चुनी गई: $videoReferenceVideoName'),
+     ),
+     if(videoReferenceVideo!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Row(children:[const Icon(Icons.check_circle,color:Color(0xFF16864B),size:18),const SizedBox(width:6),Expanded(child:Text(videoReferenceVideoName,overflow:TextOverflow.ellipsis))])),
+     if(supportsImageReference||supportsVideoReference)const Padding(padding:EdgeInsets.only(bottom:8),child:Text('अपलोड की गई फोटो/वीडियो को AI प्रॉम्प्ट के साथ रेफरेंस के रूप में भेजा जाएगा।',style:TextStyle(fontSize:11,color:Colors.blueGrey))),
      DropdownButtonFormField<int>(
       key:ValueKey('duration-'+selectedModelId.toString()+'-'+videoDuration.toString()),initialValue:videoDurations.contains(videoDuration)?videoDuration:videoDurations.first,
       decoration:const InputDecoration(labelText:'वीडियो की अवधि'),
