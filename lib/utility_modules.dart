@@ -119,6 +119,14 @@ class _PosterToolState extends State<_PosterTool>{
   if(values is List&&values.isNotEmpty)return values.map((e)=>e.toString()).toList();
   return const <String>['9:16','16:9'];
  }
+ String _providerDisplayName(dynamic provider){
+  switch(provider?.toString()){
+   case 'magic_hour': return 'Magic Hour';
+   case 'fal.ai': return 'fal.ai';
+   case 'gemini': return 'Gemini';
+   default: return provider?.toString()??'';
+  }
+ }
  Future<void> _loadVideoModels()async{
   if(modelsLoading)return;
   setState(()=>modelsLoading=true);
@@ -378,7 +386,7 @@ class _PosterToolState extends State<_PosterTool>{
     const SizedBox(height:6),
     DropdownButtonFormField<String>(
      key:ValueKey('model-'+(selectedModelId??'none')),initialValue:selectedModelId,isExpanded:true,decoration:const InputDecoration(labelText:'AI मॉडल'),
-     items:videoModels.map((model)=>DropdownMenuItem<String>(value:model['modelId']?.toString(),child:Text((model['name']?.toString()??'')+' • '+(model['provider']?.toString()??''),overflow:TextOverflow.ellipsis))).toList(),
+     items:videoModels.map((model)=>DropdownMenuItem<String>(value:model['modelId']?.toString(),child:Text((model['name']?.toString()??'')+' • '+_providerDisplayName(model['provider']),overflow:TextOverflow.ellipsis))).toList(),
      onChanged:generating?null:_selectVideoModel,
     ),
     if(selectedVideoModel!=null)...[
