@@ -86,9 +86,9 @@ function accountUsdPerCredit(account: any): number {
   return DEFAULT_USD_PER_CREDIT;
 }
 
-async function getQuote(modelId: string, duration: number, resolution: string, audio: boolean) {
+async function getQuote(modelId: string, duration: number, resolution: string, audio: boolean, tool = "text-to-video") {
   const params = new URLSearchParams({
-    tool: "text-to-video",
+    tool,
     end_seconds: String(duration),
     model: modelId,
     resolution,
@@ -365,6 +365,47 @@ function buildFalInput(model: any, prompt: string, duration: number, resolution:
   return input;
 }
 
+function referenceCapabilities(row: any) {
+  const id = String(row?.model_id ?? "");
+  if (row?.provider === "magic_hour") {
+    const both = new Set(["kling-3.0", "minimax-h3", "seedance-2.0-mini", "wan-3.0"]);
+    return { supportsImageReference: true, supportsVideoReference: both.has(id) };
+  }
+  if (row?.provider === "fal.ai") {
+    if (id.includes("minimax/h3-max-turbo")) return { supportsImageReference: true, supportsVideoReference: true };
+    if (id.includes("xai/grok-imagine-video") || id.includes("heygen/heygen-video")) return { supportsImageReference: true, supportsVideoReference: false };
+  }
+  return { supportsImageReference: false, supportsVideoReference: false };
+}
+function falEndpointForReferences(modelId: string, hasImage: boolean, hasVideo: boolean): string {
+  if (modelId.includes("minimax/h3-max-turbo") && (hasImage || hasVideo)) return "minimax/h3-max-turbo/reference-to-video";
+  if (modelId.includes("xai/grok-imagine-video") && hasImage) return "xai/grok-imagine-video/image-to-video";
+  if (modelId.includes("heygen/heygen-video") && hasImage) return "heygen/heygen-video/image-to-video";
+  return modelId;
+}
+async function uploadMagicHourReference(base64: string, mimeType: string, kind: "image" | "video"): Promise<string> {
+  const mime = mimeType.split(";")[0].toLowerCase();
+  const extensions: Record<string,string> = {
+    "image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/heic":"heic",
+    "video/mp4":"mp4","video/quicktime":"mov","video/webm":"webm","video/x-m4v":"m4v",
+  };
+  const extension = extensions[mime];
+  if (!extension) throw new Error("This reference file type is not supported.");
+  const binary = atob(base64);
+  const limit = (kind === "image" ? 12 : 20) * 1024 * 1024;
+  if (!binary.length || binary.length > limit) throw new Error("Reference file is empty or too large.");
+  const bytes = new Uint8Array(binary.length);
+  for (let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+  const response = await mhFetch("/v1/files/upload-urls", "POST", { items: [{ type: kind, extension }] });
+  const item = response?.items?.[0] ?? response?.data?.items?.[0];
+  const uploadUrl = item?.upload_url ?? item?.uploadUrl;
+  const filePath = item?.file_path ?? item?.filePath;
+  if (typeof uploadUrl !== "string" || typeof filePath !== "string") throw new Error("Magic Hour did not return a valid reference upload URL.");
+  const put = await fetch(uploadUrl, { method:"PUT", headers:{"Content-Type":mime}, body:bytes });
+  if (!put.ok) throw new Error("Magic Hour reference upload failed (HTTP " + put.status + ").");
+  return filePath;
+}
+
 function toCustomerModel(row: any) {
   return {
     provider: row.provider,
@@ -379,6 +420,7 @@ function toCustomerModel(row: any) {
     generationModes: row.generation_modes ?? ["text_to_video"],
     enabled: row.is_customer_enabled,
     falAudioMode: row.fal_audio_mode ?? null,
+    ...referenceCapabilities(row),
   };
 }
 
@@ -611,21 +653,19 @@ Deno.serve(async (req: Request) => {
 
   if (action === "quote") {
     try {
+      const hasImage = typeof body.referenceImageBase64 === "string" && body.referenceImageBase64.length > 0;
+      const hasVideo = typeof body.referenceVideoBase64 === "string" && body.referenceVideoBase64.length > 0;
+      const falEndpoint = provider === "fal.ai" ? falEndpointForReferences(modelId, hasImage, hasVideo) : modelId;
       const q = provider === "magic_hour"
-        ? await getQuote(modelId, duration, resolution, audio)
+        ? await getQuote(modelId, duration, resolution, audio, hasImage && !hasVideo ? "image-to-video" : "text-to-video")
         : provider === "fal.ai"
-          ? await getFalQuote(model, duration, resolution, audio, typeof body.aspectRatio === 'string' ? body.aspectRatio : '9:16')
+          ? await getFalQuote({ ...model, model_id: falEndpoint }, duration, resolution, audio, typeof body.aspectRatio === "string" ? body.aspectRatio : "9:16")
           : getGeminiQuote(model, duration);
       return json({
-        ok: true,
-        provider,
-        modelId,
-        durationSeconds: duration,
+        ok: true, provider, modelId, durationSeconds: duration,
         resolution: model.supported_resolutions?.length ? resolution : null,
-        audio,
-        customerPriceInr: q.finalInr,
+        audio, customerPriceInr: q.finalInr,
         customerPriceDisplay: `₹${q.finalInr.toFixed(2)}`,
-        // Provider API cost and margin are deliberately not returned to customers.
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not estimate video price.";
@@ -640,18 +680,30 @@ Deno.serve(async (req: Request) => {
       }, 403);
     }
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+    const referenceImageBase64 = typeof body.referenceImageBase64 === "string" ? body.referenceImageBase64 : "";
+    const referenceVideoBase64 = typeof body.referenceVideoBase64 === "string" ? body.referenceVideoBase64 : "";
+    const referenceImageMime = typeof body.referenceImageMimeType === "string" ? body.referenceImageMimeType : "image/jpeg";
+    const referenceVideoMime = typeof body.referenceVideoMimeType === "string" ? body.referenceVideoMimeType : "video/mp4";
+    const capabilities = referenceCapabilities(model);
+    if (referenceImageBase64 && !capabilities.supportsImageReference) return json({ error: "This model does not support image references." }, 400);
+    if (referenceVideoBase64 && !capabilities.supportsVideoReference) return json({ error: "This model does not support video references." }, 400);
+    if (referenceImageBase64.length > 17 * 1024 * 1024) return json({ error: "Reference image is too large. Choose an image under 12 MB." }, 413);
+    if (referenceVideoBase64.length > 28 * 1024 * 1024) return json({ error: "Reference video is too large. Choose a video under 20 MB." }, 413);
     if (!prompt || prompt.length > 20000) return json({ error: "Enter a video prompt (maximum 20,000 characters)." }, 400);
     const aspectRatio = typeof body.aspectRatio === "string" ? body.aspectRatio : "9:16";
     if (!["9:16", "16:9", "1:1"].includes(aspectRatio) || (Array.isArray(model.supported_aspect_ratios) && !model.supported_aspect_ratios.includes(aspectRatio))) {
       return json({ error: "This aspect ratio is not supported by the selected model." }, 400);
     }
 
+    const hasImageReference = referenceImageBase64.length > 0;
+    const hasVideoReference = referenceVideoBase64.length > 0;
+    const falEndpointId = provider === "fal.ai" ? falEndpointForReferences(modelId, hasImageReference, hasVideoReference) : modelId;
     let quote: { finalInr: number; amountPaise: number; credits?: number };
     try {
       quote = provider === "magic_hour"
-        ? await getQuote(modelId, duration, resolution, audio)
+        ? await getQuote(modelId, duration, resolution, audio, hasImageReference && !hasVideoReference ? "image-to-video" : "text-to-video")
         : provider === "fal.ai"
-          ? await getFalQuote(model, duration, resolution, audio, typeof body.aspectRatio === 'string' ? body.aspectRatio : '9:16')
+          ? await getFalQuote({ ...model, model_id: falEndpointId }, duration, resolution, audio, typeof body.aspectRatio === 'string' ? body.aspectRatio : '9:16')
           : getGeminiQuote(model, duration);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not estimate video price.";
@@ -739,8 +791,25 @@ Deno.serve(async (req: Request) => {
         walletBalanceInr: (Number(charge?.walletBalancePaise ?? 0) / 100).toFixed(2),
       }, 402);
       try {
-        const input = buildFalInput(model, prompt, duration, resolution, aspectRatio, audio);
-        const submit = await fetch(`https://queue.fal.run/${modelId}`, {
+        const imageUri = hasImageReference ? `data:${referenceImageMime};base64,${referenceImageBase64}` : "";
+        const videoUri = hasVideoReference ? `data:${referenceVideoMime};base64,${referenceVideoBase64}` : "";
+        let input: Record<string, unknown>;
+        if (modelId.includes("minimax/h3-max-turbo") && (hasImageReference || hasVideoReference)) {
+          input = {
+            prompt: prompt + (hasImageReference ? " Use Image 1 as the visual subject reference." : "") + (hasVideoReference ? " Use Video 1 as the movement reference." : ""),
+            duration, resolution: resolution.toUpperCase(), aspect_ratio: aspectRatio,
+            prompt_expansion_mode: "disabled",
+            ...(hasImageReference ? { reference_image_urls: [imageUri] } : {}),
+            ...(hasVideoReference ? { reference_video_urls: [videoUri] } : {}),
+          };
+        } else if (hasImageReference && modelId.includes("xai/grok-imagine-video")) {
+          input = { prompt, duration, resolution: resolution.toLowerCase(), image_url: imageUri };
+        } else if (hasImageReference && modelId.includes("heygen/heygen-video")) {
+          input = { prompt, duration, resolution: resolution.toLowerCase(), image_url: imageUri };
+        } else {
+          input = buildFalInput(model, prompt, duration, resolution, aspectRatio, audio);
+        }
+        const submit = await fetch(`https://queue.fal.run/${falEndpointId}`, {
           method: "POST",
           headers: { "Authorization": `Key ${falKey}`, "Content-Type": "application/json" },
           body: JSON.stringify(input),
@@ -758,11 +827,11 @@ Deno.serve(async (req: Request) => {
           wallet_charge_id: charge.chargeId,
           duration_seconds: duration,
           provider: "fal.ai",
-          model_id: modelId,
+          model_id: falEndpointId,
           customer_price_paise: quote.amountPaise,
         });
         if (jobError) {
-          try { await fetch(`https://queue.fal.run/${modelId}/requests/${encodeURIComponent(queued.request_id)}/cancel`, { method: "PUT", headers: { "Authorization": `Key ${falKey}` } }); } catch (_) {}
+          try { await fetch(`https://queue.fal.run/${falEndpointId}/requests/${encodeURIComponent(queued.request_id)}/cancel`, { method: "PUT", headers: { "Authorization": `Key ${falKey}` } }); } catch (_) {}
           await admin.rpc("refund_bharat_saathi_wallet_credit", { p_charge_id: charge.chargeId });
           return json({ error: "Video job could not be saved. The request was canceled and wallet refund requested.", refund: true }, 500);
         }
@@ -795,15 +864,34 @@ Deno.serve(async (req: Request) => {
 
     let created: any;
     try {
-      created = await mhFetch("/v1/text-to-video", "POST", {
-        name: `Bharat Saathi - ${model.display_name}`,
-        end_seconds: duration,
-        aspect_ratio: aspectRatio,
-        resolution,
-        model: modelId,
-        audio,
-        style: { prompt },
-      });
+      if (hasImageReference && !hasVideoReference) {
+        const imagePath = await uploadMagicHourReference(referenceImageBase64, referenceImageMime, "image");
+        created = await mhFetch("/v1/image-to-video", "POST", {
+          name: `Bharat Saathi - ${model.display_name}`,
+          end_seconds: duration, aspect_ratio: aspectRatio, resolution, model: modelId, audio,
+          assets: { image_file_path: imagePath },
+          style: { prompt },
+        });
+      } else {
+        const references: Array<{ name: string; file_path: string }> = [];
+        let referencePrompt = prompt;
+        if (hasImageReference) {
+          const imagePath = await uploadMagicHourReference(referenceImageBase64, referenceImageMime, "image");
+          references.push({ name: "image1", file_path: imagePath });
+          referencePrompt += " Use @image1 as the image reference.";
+        }
+        if (hasVideoReference) {
+          const videoPath = await uploadMagicHourReference(referenceVideoBase64, referenceVideoMime, "video");
+          references.push({ name: "video1", file_path: videoPath });
+          referencePrompt += " Use @video1 as the video reference for movement and style.";
+        }
+        created = await mhFetch("/v1/text-to-video", "POST", {
+          name: `Bharat Saathi - ${model.display_name}`,
+          end_seconds: duration, aspect_ratio: aspectRatio, resolution, model: modelId, audio,
+          ...(references.length ? { references } : {}),
+          style: { prompt: referencePrompt },
+        });
+      }
       if (typeof created?.id !== "string" || !created.id) throw new Error("Magic Hour did not return a video project ID.");
     } catch (error) {
       await admin.rpc("refund_bharat_saathi_wallet_credit", { p_charge_id: charge.chargeId });
