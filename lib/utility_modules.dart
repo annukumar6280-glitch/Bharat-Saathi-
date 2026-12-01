@@ -114,6 +114,11 @@ class _PosterToolState extends State<_PosterTool>{
   if(values is List&&values.isNotEmpty)return values.map((e)=>e.toString()).toList();
   return const <String>['720p'];
  }
+ List<String> get videoAspectRatios{
+  final values=selectedVideoModel?['aspectRatios'];
+  if(values is List&&values.isNotEmpty)return values.map((e)=>e.toString()).toList();
+  return const <String>['9:16','16:9'];
+ }
  Future<void> _loadVideoModels()async{
   if(modelsLoading)return;
   setState(()=>modelsLoading=true);
@@ -375,7 +380,7 @@ class _PosterToolState extends State<_PosterTool>{
     const Text('वीडियो मॉडल चुनें',style:TextStyle(fontSize:14,fontWeight:FontWeight.w900,color:_ink)),
     const SizedBox(height:6),
     DropdownButtonFormField<String>(
-     value:selectedModelId,isExpanded:true,decoration:const InputDecoration(labelText:'AI मॉडल'),
+     key:ValueKey('model-'+(selectedModelId??'none')),initialValue:selectedModelId,isExpanded:true,decoration:const InputDecoration(labelText:'AI मॉडल'),
      items:videoModels.map((model)=>DropdownMenuItem<String>(value:model['modelId']?.toString(),child:Text(model['name']?.toString()??'',overflow:TextOverflow.ellipsis))).toList(),
      onChanged:generating?null:_selectVideoModel,
     ),
@@ -392,14 +397,14 @@ class _PosterToolState extends State<_PosterTool>{
      ])),
      const SizedBox(height:10),
      DropdownButtonFormField<int>(
-      value:videoDurations.contains(videoDuration)?videoDuration:videoDurations.first,
+      key:ValueKey('duration-'+selectedModelId.toString()+'-'+videoDuration.toString()),initialValue:videoDurations.contains(videoDuration)?videoDuration:videoDurations.first,
       decoration:const InputDecoration(labelText:'वीडियो की अवधि'),
       items:videoDurations.map((seconds)=>DropdownMenuItem(value:seconds,child:Text(seconds.toString()+' सेकंड'))).toList(),
       onChanged:generating?null:(value)async{if(value==null)return;setState(()=>videoDuration=value);await _quoteVideo();},
      ),
      const SizedBox(height:10),
      DropdownButtonFormField<String>(
-      value:videoResolutions.contains(selectedResolution)?selectedResolution:videoResolutions.first,
+      key:ValueKey('resolution-'+selectedModelId.toString()+'-'+(selectedResolution??'720p')),initialValue:videoResolutions.contains(selectedResolution)?selectedResolution:videoResolutions.first,
       decoration:const InputDecoration(labelText:'वीडियो क्वालिटी'),
       items:videoResolutions.map((resolution)=>DropdownMenuItem(value:resolution,child:Text(resolution))).toList(),
       onChanged:generating?null:(value)async{if(value==null)return;setState(()=>selectedResolution=value);await _quoteVideo();},
@@ -411,7 +416,7 @@ class _PosterToolState extends State<_PosterTool>{
      ),
      const SizedBox(height:6),
      DropdownButtonFormField<String>(
-      value:selectedAspectRatio,
+      key:ValueKey('ratio-'+selectedModelId.toString()+'-'+(selectedAspectRatio??'9:16')),initialValue:selectedAspectRatio,
       decoration:const InputDecoration(labelText:'वीडियो का आकार'),
       items:videoAspectRatios.map((ratio)=>DropdownMenuItem(value:ratio,child:Text(ratio+(ratio=='9:16'?' • मोबाइल / Reels':ratio=='16:9'?' • YouTube / Landscape':' • Square')))).toList(),
       onChanged:(value)=>setState(()=>selectedAspectRatio=value),
