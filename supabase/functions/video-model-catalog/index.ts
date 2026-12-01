@@ -182,6 +182,7 @@ function toCustomerModel(row: any) {
     audioNote: row.audio_pricing_note,
     generationModes: row.generation_modes ?? ["text_to_video"],
     enabled: row.is_customer_enabled,
+    falAudioMode: row.fal_audio_mode ?? null,
   };
 }
 
@@ -381,7 +382,7 @@ Deno.serve(async (req: Request) => {
 
   if (action === "models") {
     const { data, error } = await admin.from("ai_video_model_catalog")
-      .select("provider,model_id,display_name,description,supported_durations,supported_resolutions,supported_aspect_ratios,supports_audio,audio_pricing_note,is_customer_enabled,generation_modes")
+      .select("provider,model_id,display_name,description,supported_durations,supported_resolutions,supported_aspect_ratios,supports_audio,audio_pricing_note,is_customer_enabled,generation_modes,fal_audio_mode")
       .eq("is_customer_enabled", true)
       .order("provider", { ascending: true })
       .order("display_name", { ascending: true });
