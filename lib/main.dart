@@ -226,6 +226,7 @@ class _AuthGateState extends State<AuthGate>{
   if(widget.supabaseAvailable){
    _signedIn=Supabase.instance.client.auth.currentSession!=null;
    _authSubscription=Supabase.instance.client.auth.onAuthStateChange.listen((state){
+    if(state.session!=null){unawaited(_ensureProfileAndAccountsForSignedInUser(Supabase.instance.client));}
     if(mounted)setState(()=>_signedIn=state.session!=null);
    },onError:(Object error,StackTrace stackTrace){
     if(mounted&&Supabase.instance.client.auth.currentSession==null)setState(()=>_signedIn=false);
@@ -1081,6 +1082,23 @@ class KhataPage extends StatelessWidget {
 }
 String _normalizeIndianMobile(String value){var digits=value.replaceAll(RegExp(r'[^0-9]'),'');if(digits.length==12&&digits.startsWith('91'))digits=digits.substring(2);if(digits.length==11&&digits.startsWith('0'))digits=digits.substring(1);return digits;}
 String _uuidV4(){final random=Random.secure();final bytes=List<int>.generate(16,(_)=>random.nextInt(256));bytes[6]=(bytes[6]&0x0f)|0x40;bytes[8]=(bytes[8]&0x3f)|0x80;final h=bytes.map((b)=>b.toRadixString(16).padLeft(2,'0')).join();return '${h.substring(0,8)}-${h.substring(8,12)}-${h.substring(12,16)}-${h.substring(16,20)}-${h.substring(20)}';}
+Future<void> _ensureProfileAndAccountsForSignedInUser(SupabaseClient client)async{
+ try{
+  final user=client.auth.currentUser;if(user==null)return;
+  final metadata=user.userMetadata??<String,dynamic>{};
+  final name=(metadata['full_name']??metadata['name']??(user.email??'Bharat Saathi').split('@').first).toString();
+  final phone=_normalizeIndianMobile((metadata['phone']??'').toString());
+  await client.from('profiles').upsert({'id':user.id,'full_name':name,'phone':phone,'preferred_language':'hi'});
+  final existing=await client.from('accounts').select('id,account_type').eq('created_by',user.id);
+  final types=<String>{for(final row in existing)(row['account_type'] as String)};
+  for(final type in ['personal','retailer']){
+   if(types.contains(type))continue;
+   final id=_uuidV4();
+   await client.from('accounts').insert({'id':id,'account_type':type,'display_name':type=='personal'?'व्यक्तिगत खाता':'मेरा रिटेल स्टोर','currency_code':'INR','created_by':user.id});
+   await client.from('account_members').insert({'account_id':id,'user_id':user.id,'role':'owner'});
+  }
+ }catch(_){}
+}
 class AuthPage extends StatefulWidget{final bool supabaseAvailable;const AuthPage({super.key,required this.supabaseAvailable});@override State<AuthPage> createState()=>_AuthPageState();}
 class _AuthPageState extends State<AuthPage>{
  final email=TextEditingController(),password=TextEditingController(),fullName=TextEditingController(),phone=TextEditingController();bool signUp=false,busy=false,showPassword=false,acceptedLegalTerms=false;String? notice;bool errorNotice=false;
@@ -1142,6 +1160,20 @@ class _AuthPageState extends State<AuthPage>{
  }
  if(mounted)setState(()=>busy=false);
  if(returnToHome&&mounted){homeTabRequest.value=homeTabRequest.value+1;Navigator.of(context).popUntil((route)=>route.isFirst);}
+}
+ Future<void> signInWithGoogle()async{
+ if(!widget.supabaseAvailable){message('लॉगिन सेवा उपलब्ध नहीं है। इंटरनेट कनेक्शन जाँचें।',error:true);return;}
+ setState(()=>busy=true);
+ try{
+  final launched=await client.auth.signInWithOAuth(
+   OAuthProvider.google,
+   redirectTo:'bharatsaathi://login-callback',
+   authScreenLaunchMode:LaunchMode.externalApplication,
+  );
+  if(!launched)message('Google लॉगिन शुरू नहीं हो सका। दोबारा प्रयास करें।',error:true);
+ }on AuthException catch(e){message(e.message,error:true);}
+ catch(e){message('Google लॉगिन सेटअप अधूरा है। Supabase में Google Provider और Redirect URL जाँचें।',error:true);}
+ if(mounted)setState(()=>busy=false);
 }
  Future<void> resendVerification()async{
  if(!widget.supabaseAvailable){message('Supabase कनेक्शन उपलब्ध नहीं है।',error:true);return;}
@@ -1212,6 +1244,8 @@ class _AuthPageState extends State<AuthPage>{
   ])))
  ])),
  SizedBox(height:16),FilledButton(onPressed:busy?null:submit,style:FilledButton.styleFrom(backgroundColor:navy,padding:EdgeInsets.all(15)),child:Text(busy?'कृपया प्रतीक्षा करें':signUp?'अकाउंट बनाएं':'मोबाइल नंबर से लॉगिन करें')),
+ const SizedBox(height:10),
+ OutlinedButton.icon(onPressed:busy?null:signInWithGoogle,icon:const Icon(Icons.account_circle_outlined),label:const Text('Google से जारी रखें'),style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:13),foregroundColor:navy,side:BorderSide(color:borderColor))),
  Padding(padding:const EdgeInsets.only(top:6),child:Row(children:[
   Expanded(child:OutlinedButton(onPressed:busy?null:()=>setState(()=>signUp=false),style:OutlinedButton.styleFrom(minimumSize:const Size(0,34),padding:const EdgeInsets.symmetric(horizontal:8,vertical:6),visualDensity:VisualDensity.compact),child:Text('लॉगिन करें',style:TextStyle(fontSize:12,fontWeight:!signUp?FontWeight.w800:FontWeight.w500)))),
   const SizedBox(width:8),
