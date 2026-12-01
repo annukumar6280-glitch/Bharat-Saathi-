@@ -653,8 +653,8 @@ Deno.serve(async (req: Request) => {
 
   if (action === "quote") {
     try {
-      const hasImage = typeof body.referenceImageBase64 === "string" && body.referenceImageBase64.length > 0;
-      const hasVideo = typeof body.referenceVideoBase64 === "string" && body.referenceVideoBase64.length > 0;
+      const hasImage = body.hasImageReference === true || (typeof body.referenceImageBase64 === "string" && body.referenceImageBase64.length > 0);
+      const hasVideo = body.hasVideoReference === true || (typeof body.referenceVideoBase64 === "string" && body.referenceVideoBase64.length > 0);
       const falEndpoint = provider === "fal.ai" ? falEndpointForReferences(modelId, hasImage, hasVideo) : modelId;
       const q = provider === "magic_hour"
         ? await getQuote(modelId, duration, resolution, audio, hasImage && !hasVideo ? "image-to-video" : "text-to-video")
