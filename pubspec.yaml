@@ -1,7 +1,7 @@
 name: bharat_saathi
 description: Bharat Saathi personal finance and retailer management app.
 publish_to: "none"
-version: 0.1.0+467
+version: 0.1.0+468
 environment:
   sdk: ">=3.11.0 <4.0.0"
 dependencies:
@@ -34,8 +34,14 @@ dependencies:
   latlong2: ^0.10.1
 dev_dependencies:
   shared_preferences_platform_interface: ^2.4.2
+  sqflite_common_ffi: ^2.3.6
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
 flutter:
   uses-material-design: true
+
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
