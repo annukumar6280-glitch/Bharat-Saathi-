@@ -46,6 +46,31 @@ jobs:
               settings.write_text(content)
           print("Configured Google-hosted Maven Central mirror before Maven Central")
           PY
+      - name: Enable Android WebView networking for the 3D teacher
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          if "android.permission.INTERNET" not in content:
+              start = content.find("<application")
+              if start < 0:
+                  raise SystemExit("Android application tag missing")
+              content = content[:start] + '    <uses-permission android:name="android.permission.INTERNET" />\\n' + content[start:]
+          app = re.search(r"<application\\b[^>]*>", content)
+          if not app:
+              raise SystemExit("Android application tag missing")
+          tag = app.group(0)
+          if "android:usesCleartextTraffic" not in tag:
+              tag = tag[:-1] + ' android:usesCleartextTraffic="true">'
+              content = content[:app.start()] + tag + content[app.end():]
+          manifest.write_text(content)
+          verified = manifest.read_text()
+          if "android.permission.INTERNET" not in verified or 'android:usesCleartextTraffic="true"' not in verified:
+              raise SystemExit("WebView network settings verification failed")
+          print("Enabled Internet and localhost cleartext traffic required by model_viewer_plus WebView")
+          PY
       - name: Configure Android email confirmation deep link
         run: |
           python3 - <<'PY'
