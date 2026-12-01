@@ -158,13 +158,22 @@ Deno.serve(async (req: Request) => {
   if (action === "status") return await handleStatus(body, authData.user.id, admin);
 
   if (action === "health") {
-    return json({
-      ok: true,
-      authenticated: true,
-      magicHourApiKeyConfigured: Boolean(Deno.env.get("MAGIC_HOUR_API_KEY")),
-      commercialGenerationEnabled: Deno.env.get("MAGIC_HOUR_COMMERCIAL_READY") === "true",
-      pricingConfigured: true,
-    });
+    const configured = Boolean(Deno.env.get("MAGIC_HOUR_API_KEY"));
+    if (!configured) return json({ ok: false, authenticated: true, magicHourApiKeyConfigured: false, magicHourApiConnected: false, error: "MAGIC_HOUR_API_KEY is missing from Supabase Secrets." }, 503);
+    try {
+      await mhFetch("/v1/account");
+      return json({
+        ok: true,
+        authenticated: true,
+        magicHourApiKeyConfigured: true,
+        magicHourApiConnected: true,
+        commercialGenerationEnabled: Deno.env.get("MAGIC_HOUR_COMMERCIAL_READY") === "true",
+        pricingConfigured: true,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Magic Hour API connection failed.";
+      return json({ ok: false, authenticated: true, magicHourApiKeyConfigured: true, magicHourApiConnected: false, error: message }, Number((error as any)?.status) || 502);
+    }
   }
 
   if (action === "models") {
