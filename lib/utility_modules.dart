@@ -139,6 +139,8 @@ class _PosterToolState extends State<_PosterTool>{
    videoDuration=durations.contains(5)?5:durations.first;
    selectedResolution=resolutions.isNotEmpty?resolutions.first:'720p';
    includeAudio=false;
+   final ratios=(model['aspectRatios'] as List? ?? const ['9:16','16:9']).map((e)=>e.toString()).toList();
+   selectedAspectRatio=ratios.contains('9:16')?'9:16':ratios.first;
    quotedPriceInr=null;
    quoteError=null;
   });
@@ -174,7 +176,7 @@ class _PosterToolState extends State<_PosterTool>{
    ],
   ));
   if(confirm!=true||!mounted)return;
-  setState(()=>{generating=true,error=null,generatedImage=null,generatedVideo=null,usageMessage=null});
+  setState((){generating=true;error=null;generatedImage=null;generatedVideo=null;usageMessage=null;});
   try{
    await videoController?.dispose();
    videoController=null;
@@ -357,11 +359,11 @@ class _PosterToolState extends State<_PosterTool>{
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
  }
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children:[
-  Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF4338CA),Color(0xFF9333EA),Color(0xFFEC4899)]),borderRadius:BorderRadius.circular(22)),child:const Row(children:[Icon(Icons.auto_awesome,color:Colors.white,size:32),SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('AI Creative Studio',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)),Text('AI से फोटो और पोस्टर बनाएँ',style:TextStyle(color:Colors.white70,fontSize:12))]))])),
+  Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF4338CA),Color(0xFF9333EA),Color(0xFFEC4899)]),borderRadius:BorderRadius.circular(22)),child:const Row(children:[Icon(Icons.auto_awesome,color:Colors.white,size:32),SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('AI Creative Studio',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)),Text('AI से फोटो, पोस्टर और वीडियो बनाएँ',style:TextStyle(color:Colors.white70,fontSize:12))]))])),
   const SizedBox(height:12),
   Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xFFEFF6FF),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFD8E5FA))),child:Row(children:[const Icon(Icons.account_balance_wallet_outlined,color:Color(0xFF3347A8)),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('आपका रुपये वाला वॉलेट',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:Color(0xFF43516E))),Text('₹${(walletBalancePaise/100).toStringAsFixed(2)}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Color(0xFF25205C)))])),Text(generationType=='image'?'फोटो ₹6':quotedPriceInr==null?'कीमत जाँची जा रही है...':'वीडियो ₹${quotedPriceInr!.toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF16864B)))])),
   const SizedBox(height:12),
-  SingleChildScrollView(scrollDirection:Axis.horizontal,child:SegmentedButton<String>(segments:const [ButtonSegment(value:'image',label:Text('फोटो / पोस्टर'),icon:Icon(Icons.image_outlined)),ButtonSegment(value:'video',label:Text('वीडियो'),icon:Icon(Icons.video_library_outlined))],selected:{generationType},onSelectionChanged:(v)async{final next=v.first;setState(()=>generationType=next);if(next=='video'&&videoModels.isEmpty)await _loadVideoModels();if(next=='image')setState(()=>{quotedPriceInr=null,quoteError=null});})),
+  SingleChildScrollView(scrollDirection:Axis.horizontal,child:SegmentedButton<String>(segments:const [ButtonSegment(value:'image',label:Text('फोटो / पोस्टर'),icon:Icon(Icons.image_outlined)),ButtonSegment(value:'video',label:Text('वीडियो'),icon:Icon(Icons.video_library_outlined))],selected:{generationType},onSelectionChanged:(v)async{final next=v.first;setState(()=>generationType=next);if(next=='video'&&videoModels.isEmpty)await _loadVideoModels();if(next=='image')setState((){quotedPriceInr=null;quoteError=null;});})),
   if(generationType=='video')...[
    const SizedBox(height:14),
    if(modelsLoading)const Center(child:Padding(padding:EdgeInsets.all(12),child:CircularProgressIndicator())),
@@ -408,11 +410,7 @@ class _PosterToolState extends State<_PosterTool>{
      DropdownButtonFormField<String>(
       value:selectedAspectRatio,
       decoration:const InputDecoration(labelText:'वीडियो का आकार'),
-      items:const [
-       DropdownMenuItem(value:'9:16',child:Text('9:16 • मोबाइल / Reels')),
-       DropdownMenuItem(value:'16:9',child:Text('16:9 • YouTube / Landscape')),
-       DropdownMenuItem(value:'1:1',child:Text('1:1 • Square')),
-      ],
+      items:videoAspectRatios.map((ratio)=>DropdownMenuItem(value:ratio,child:Text(ratio+(ratio=='9:16'?' • मोबाइल / Reels':ratio=='16:9'?' • YouTube / Landscape':' • Square')))).toList(),
       onChanged:(value)=>setState(()=>selectedAspectRatio=value),
      ),
      const SizedBox(height:8),
@@ -425,7 +423,7 @@ class _PosterToolState extends State<_PosterTool>{
   const SizedBox(height:10),
   SingleChildScrollView(scrollDirection:Axis.horizontal,child:SegmentedButton<String>(segments:const [ButtonSegment(value:'creative',label:Text('अपनी पसंद का')),ButtonSegment(value:'shop',label:Text('दुकान / बिजनेस'))],selected:{creativeMode},onSelectionChanged:(v)=>setState(()=>creativeMode=v.first))),
   const SizedBox(height:12),
-  if(creativeMode=='shop')...[
+  if(creativeMode=='shop'&&generationType=='image')...[
    const SizedBox(height:10),TextField(controller:shop,decoration:const InputDecoration(labelText:'दुकान / बिजनेस का नाम (वैकल्पिक)',prefixIcon:Icon(Icons.storefront))),
    const SizedBox(height:10),TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'पोस्टर पर मोबाइल नंबर (वैकल्पिक)',prefixIcon:Icon(Icons.phone))),
   ],
