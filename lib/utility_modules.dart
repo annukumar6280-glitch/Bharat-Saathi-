@@ -414,7 +414,7 @@ class _PosterToolState extends State<_PosterTool>{
       items:videoResolutions.map((resolution)=>DropdownMenuItem(value:resolution,child:Text(resolution))).toList(),
       onChanged:generating?null:(value)async{if(value==null)return;setState(()=>selectedResolution=value);await _quoteVideo();},
      ),
-     if(selectedVideoModel!['supportsAudio']==true)CheckboxListTile(
+     if(selectedVideoModel!['supportsAudio']==true&&selectedVideoModel!['falAudioMode']!='native')CheckboxListTile(
       contentPadding:EdgeInsets.zero,value:includeAudio,title:const Text('वीडियो में AI ऑडियो भी बनाएँ'),
       subtitle:const Text('ऑडियो चुनने पर कीमत मॉडल के हिसाब से बदल सकती है।'),
       onChanged:generating?null:(value)async{setState(()=>includeAudio=value==true);await _quoteVideo();},
