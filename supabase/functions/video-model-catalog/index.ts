@@ -130,8 +130,20 @@ async function getFalQuote(model: any, duration: number, resolution: string, aud
     const prices = Array.isArray(payload?.prices) ? payload.prices : [];
     const endpointPrices = prices.filter((p: any) => !p?.endpoint_id || p.endpoint_id === model.model_id);
     if (endpointPrices.length) {
-      const resolutionPrices = endpointPrices.filter((p: any) => !p?.resolution || String(p.resolution).toLowerCase() === resolution.toLowerCase());
-      const candidates = resolutionPrices.length ? resolutionPrices : endpointPrices;
+      const resolutionPrices = endpointPrices.filter((p: any) => {
+        const label = [p?.resolution, p?.label, p?.name, p?.description, p?.unit_label, p?.variant].filter(Boolean).join(" ").toLowerCase();
+        const hasResolution = /(?:360p|480p|720p|768p|1080p|2k|4k)/.test(label);
+        return !hasResolution || label.includes(resolution.toLowerCase());
+      });
+      const audioPrices = resolutionPrices.filter((p: any) => {
+        const explicit = p?.audio ?? p?.generate_audio ?? p?.with_audio;
+        if (typeof explicit === "boolean") return explicit === audio;
+        const label = [p?.label, p?.name, p?.description, p?.unit_label, p?.variant].filter(Boolean).join(" ").toLowerCase();
+        if (/without audio|no audio|audio off|audio disabled/.test(label)) return !audio;
+        if (/with audio|audio on|audio enabled/.test(label)) return audio;
+        return true;
+      });
+      const candidates = audioPrices.length ? audioPrices : resolutionPrices.length ? resolutionPrices : endpointPrices;
       const price = candidates.reduce((best: any, current: any) =>
         !best || Number(current?.unit_price) > Number(best?.unit_price) ? current : best, null);
       const unitPrice = Number(price?.unit_price);
