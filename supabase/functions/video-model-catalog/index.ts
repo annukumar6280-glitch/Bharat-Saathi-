@@ -154,7 +154,7 @@ async function handleStatus(body: Record<string, unknown>, userId: string, admin
       try {
         const operationId = requestId.slice(3).split("/").pop() ?? "";
         const operationResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/interactions/${encodeURIComponent(operationId)}`, {
-          headers: { "x-goog-api-key": geminiKey },
+          headers: { "x-goog-api-key": geminiKey, "Api-Revision": "2026-05-20" },
         });
         const operation = await operationResponse.json().catch(() => ({}));
         if (!operationResponse.ok) throw new Error(typeof operation?.error?.message === "string" ? operation.error.message : `Gemini video status failed (HTTP ${operationResponse.status}).`);
@@ -435,7 +435,7 @@ Deno.serve(async (req: Request) => {
       try {
         const submit = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
           method: "POST",
-          headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
+          headers: { "x-goog-api-key": geminiKey, "Api-Revision": "2026-05-20", "Content-Type": "application/json" },
           body: JSON.stringify({
             model: modelId,
             input: [{ type: "text", text: prompt }],
