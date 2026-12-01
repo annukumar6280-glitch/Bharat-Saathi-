@@ -34,6 +34,11 @@ jobs:
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text()
+          if "android.permission.INTERNET" not in content:
+              app_start = content.find("<application")
+              if app_start < 0:
+                  raise SystemExit("Android application tag missing")
+              content = content[:app_start] + '    <uses-permission android:name="android.permission.INTERNET" />\n' + content[app_start:]
           if "android:networkSecurityConfig=" not in content:
               content, count = re.subn(
                   r"<application\b",
