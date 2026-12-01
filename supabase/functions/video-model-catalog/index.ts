@@ -200,7 +200,7 @@ function enumValues(property: any): any[] {
 function falDurationNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return Math.round(value);
   if (typeof value !== "string") return null;
-  const match = value.match(/[0-9]+(?:\\.[0-9]+)?/);
+  const match = value.match(/[0-9]+/);
   if (!match) return null;
   const number = Number(match[0]);
   return Number.isFinite(number) && number >= 1 && number <= 60 ? Math.round(number) : null;
