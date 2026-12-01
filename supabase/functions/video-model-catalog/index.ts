@@ -108,6 +108,15 @@ async function getQuote(modelId: string, duration: number, resolution: string, a
     usdPerCredit,
   };
 }
+function getGeminiQuote(model: any, duration: number) {
+  const usdPerSecond = Number(model.starting_api_price_usd_per_second);
+  if (!Number.isFinite(usdPerSecond) || usdPerSecond <= 0) throw new Error("Gemini video pricing is not configured.");
+  const usdInr = numEnv("USD_INR_RATE", DEFAULT_USD_INR);
+  const providerCostInr = usdPerSecond * duration * usdInr;
+  const finalInr = Math.ceil((providerCostInr + duration * 2) * 100) / 100;
+  return { finalInr, amountPaise: Math.ceil(finalInr * 100) };
+}
+
 function getFalQuote(model: any, duration: number) {
   const usdPerSecond = Number(model.starting_api_price_usd_per_second);
   if (!Number.isFinite(usdPerSecond) || usdPerSecond <= 0) throw new Error("fal.ai model pricing is not configured.");
@@ -135,6 +144,77 @@ function toCustomerModel(row: any) {
 
 async function handleStatus(body: Record<string, unknown>, userId: string, admin: ReturnType<typeof createClient>): Promise<Response> {
     const requestId = typeof body.requestId === "string" ? body.requestId : "";
+    if (requestId.startsWith("gm_")) {
+      const geminiKey = Deno.env.get("GEMINI_API_KEY");
+      if (!geminiKey) return json({ error: "GEMINI_API_KEY is not configured in Supabase Secrets." }, 503);
+      const { data: geminiJob, error: geminiJobError } = await admin.from("ai_video_jobs")
+        .select("request_id,user_id,status,model_id,storage_path")
+        .eq("request_id", requestId).eq("user_id", userId).eq("provider", "gemini").maybeSingle();
+      if (geminiJobError || !geminiJob) return json({ error: "Video request not found." }, 404);
+      try {
+        const operationId = requestId.slice(3).split("/").pop() ?? "";
+        const operationResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/interactions/${encodeURIComponent(operationId)}`, {
+          headers: { "x-goog-api-key": geminiKey },
+        });
+        const operation = await operationResponse.json().catch(() => ({}));
+        if (!operationResponse.ok) throw new Error(typeof operation?.error?.message === "string" ? operation.error.message : `Gemini video status failed (HTTP ${operationResponse.status}).`);
+        const state = String(operation?.status ?? "in_progress").toLowerCase();
+        if (state === "failed" || state === "cancelled" || state === "canceled") {
+          const { error: refundError } = await admin.rpc("refund_ai_video_job", { p_request_id: requestId, p_user_id: userId });
+          if (refundError) throw new Error("Video failed, but wallet refund could not be completed. Contact support.");
+          return json({ status: "FAILED", error: "वीडियो नहीं बन पाया। आपके वॉलेट में पैसे वापस कर दिए गए हैं।" });
+        }
+        if (state !== "completed" && operation?.done !== true) {
+          await admin.from("ai_video_jobs").update({ status: "IN_PROGRESS" }).eq("request_id", requestId).eq("user_id", userId);
+          return json({ status: "IN_PROGRESS" });
+        }
+
+        let signedUrl: string | null = null;
+        if (geminiJob.storage_path) {
+          const { data: signed, error: signedError } = await admin.storage.from("ai-generated-videos").createSignedUrl(geminiJob.storage_path, 3600);
+          if (signedError) throw new Error("The generated video link could not be refreshed.");
+          signedUrl = signed?.signedUrl ?? null;
+        } else {
+          const steps = Array.isArray(operation?.steps) ? operation.steps : [];
+          let videoPart: any = null;
+          for (const step of steps) {
+            if (step?.type !== "model_output" || !Array.isArray(step?.content)) continue;
+            videoPart = step.content.find((part: any) => part?.type === "video");
+            if (videoPart) break;
+          }
+          if (!videoPart) throw new Error("Gemini completed but did not return a video file.");
+          let bytes: Uint8Array;
+          if (typeof videoPart.data === "string" && videoPart.data.length > 0) {
+            const binary = atob(videoPart.data);
+            bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          } else if (typeof videoPart.uri === "string" && videoPart.uri.startsWith("https://")) {
+            const download = await fetch(videoPart.uri, { headers: { "x-goog-api-key": geminiKey } });
+            if (!download.ok) throw new Error("Gemini video file could not be downloaded.");
+            bytes = new Uint8Array(await download.arrayBuffer());
+          } else {
+            throw new Error("Gemini returned an unsupported video file format.");
+          }
+          if (bytes.length === 0 || bytes.length > 100 * 1024 * 1024) throw new Error("Gemini video file is empty or exceeds 100 MB.");
+          const storagePath = `${userId}/${operationId}.mp4`;
+          const { error: uploadError } = await admin.storage.from("ai-generated-videos").upload(storagePath, bytes, {
+            contentType: "video/mp4",
+            upsert: true,
+          });
+          if (uploadError) throw new Error("The generated video could not be saved securely.");
+          const { data: signed, error: signedError } = await admin.storage.from("ai-generated-videos").createSignedUrl(storagePath, 3600);
+          if (signedError) throw new Error("The generated video link could not be created.");
+          signedUrl = signed?.signedUrl ?? null;
+          await admin.from("ai_video_jobs").update({ status: "COMPLETED", storage_path: storagePath }).eq("request_id", requestId).eq("user_id", userId);
+        }
+        if (!signedUrl) throw new Error("The generated video link is unavailable.");
+        await admin.from("ai_video_jobs").update({ status: "COMPLETED" }).eq("request_id", requestId).eq("user_id", userId);
+        return json({ status: "COMPLETED", videoUrl: signedUrl, expiresInSeconds: 3600 });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Could not check Gemini video status.";
+        return json({ error: message }, Number((error as any)?.status) || 502);
+      }
+    }
     if (requestId.startsWith("fal_")) {
       const falKey = Deno.env.get("FAL_KEY");
       if (!falKey) return json({ error: "FAL_KEY is not configured in Supabase Secrets." }, 503);
@@ -272,7 +352,7 @@ Deno.serve(async (req: Request) => {
   const resolution = typeof body.resolution === "string" ? body.resolution : "720p";
   const audio = body.audio === true;
   if (!modelId || !validDuration(duration)) return json({ error: "Choose a valid model and video duration." }, 400);
-  if (!["magic_hour", "fal.ai"].includes(provider)) return json({ error: "Unsupported video provider." }, 400);
+  if (!["magic_hour", "fal.ai", "gemini"].includes(provider)) return json({ error: "Unsupported video provider." }, 400);
 
   const { data: model, error: modelError } = await admin.from("ai_video_model_catalog")
     .select("provider,model_id,display_name,supported_durations,supported_resolutions,supported_aspect_ratios,supports_audio,is_customer_enabled,starting_api_price_usd_per_second")
@@ -292,7 +372,9 @@ Deno.serve(async (req: Request) => {
     try {
       const q = provider === "magic_hour"
         ? await getQuote(modelId, duration, resolution, audio)
-        : getFalQuote(model, duration);
+        : provider === "fal.ai"
+          ? getFalQuote(model, duration)
+          : getGeminiQuote(model, duration);
       return json({
         ok: true,
         provider,
@@ -327,10 +409,77 @@ Deno.serve(async (req: Request) => {
     try {
       quote = provider === "magic_hour"
         ? await getQuote(modelId, duration, resolution, audio)
-        : getFalQuote(model, duration);
+        : provider === "fal.ai"
+          ? getFalQuote(model, duration)
+          : getGeminiQuote(model, duration);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not estimate video price.";
       return json({ error: message }, Number((error as any)?.status) || 502);
+    }
+
+    if (provider === "gemini") {
+      const geminiKey = Deno.env.get("GEMINI_API_KEY");
+      if (!geminiKey) return json({ error: "GEMINI_API_KEY is not configured in Supabase Secrets." }, 503);
+      const { data: charge, error: chargeError } = await admin.rpc("consume_bharat_saathi_wallet_custom_video", {
+        p_user_id: authData.user.id,
+        p_duration_seconds: duration,
+        p_amount_paise: quote.amountPaise,
+        p_model_id: modelId,
+      });
+      if (chargeError) return json({ error: "Wallet service is temporarily unavailable. No video was started." }, 503);
+      if (!charge?.allowed) return json({
+        error: "आपके वॉलेट में इस वीडियो के लिए पर्याप्त बैलेंस नहीं है।",
+        requiredAmountInr: (quote.amountPaise / 100).toFixed(2),
+        walletBalanceInr: (Number(charge?.walletBalancePaise ?? 0) / 100).toFixed(2),
+      }, 402);
+      try {
+        const submit = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+          method: "POST",
+          headers: { "x-goog-api-key": geminiKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: modelId,
+            input: [{ type: "text", text: prompt }],
+            response_format: {
+              type: "video",
+              duration: `${duration}s`,
+              resolution,
+              aspect_ratio: aspectRatio,
+            },
+            background: true,
+            store: true,
+          }),
+        });
+        const interaction = await submit.json().catch(() => ({}));
+        if (!submit.ok) throw new Error(typeof interaction?.error?.message === "string" ? interaction.error.message : `Gemini video request failed (HTTP ${submit.status}).`);
+        const rawId = typeof interaction?.id === "string" ? interaction.id : typeof interaction?.name === "string" ? interaction.name : "";
+        const operationId = rawId.split("/").pop() ?? "";
+        if (!operationId) throw new Error("Gemini did not return an interaction ID.");
+        const requestId = `gm_${operationId}`;
+        const { error: jobError } = await admin.from("ai_video_jobs").insert({
+          request_id: requestId,
+          user_id: authData.user.id,
+          credit_source: "wallet",
+          status: "IN_QUEUE",
+          wallet_charge_id: charge.chargeId,
+          duration_seconds: duration,
+          provider: "gemini",
+          model_id: modelId,
+          customer_price_paise: quote.amountPaise,
+        });
+        if (jobError) {
+          await admin.rpc("refund_bharat_saathi_wallet_credit", { p_charge_id: charge.chargeId });
+          return json({ error: "Gemini interaction could not be saved. Wallet refund requested.", refund: true }, 500);
+        }
+        return json({
+          ok: true, requestId, provider: "gemini", modelId, status: "IN_QUEUE",
+          durationSeconds: duration, customerPriceInr: quote.finalInr,
+          walletBalanceInr: (Number(charge.walletBalancePaise ?? 0) / 100).toFixed(2),
+        }, 202);
+      } catch (error) {
+        await admin.rpc("refund_bharat_saathi_wallet_credit", { p_charge_id: charge.chargeId });
+        const message = error instanceof Error ? error.message : "Gemini could not start the video.";
+        return json({ error: `Video could not be started: ${message}. Wallet refund has been requested.`, refund: true }, Number((error as any)?.status) || 502);
+      }
     }
 
     if (provider === "fal.ai") {
