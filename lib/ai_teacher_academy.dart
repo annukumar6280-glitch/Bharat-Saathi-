@@ -1345,9 +1345,9 @@ class _AnimatedTeacherAvatarState extends State<AnimatedTeacherAvatar>
   }
 }
 
-/// A layered, shaded 2.5D avatar painted locally in Flutter. It uses lighting,
-/// gradients, depth shadows and subtle head movement; it does not require a
-/// paid streaming-avatar service or a downloaded 3D model.
+/// A locally rendered stylized 3D teacher portrait with chestnut hair, headset,
+/// microphone, blue blazer, animated blinking and speech mouth movement. No
+/// paid streaming-avatar service or downloaded model is required.
 class _TeacherFacePainter extends CustomPainter {
   final double mouthOpen;
   final bool listening;
@@ -1394,6 +1394,33 @@ class _TeacherFacePainter extends CustomPainter {
       ..lineTo(cx - 26, 201)
       ..close();
     canvas.drawPath(shirt, _gradient(const Rect.fromLTWH(70, 135, 66, 70), const [Color(0xFFF8FAFF), Color(0xFFD6E0FF), Color(0xFF9EAFE8)]));
+    // Tailored blue blazer and two lapels over the white shirt.
+    final blazer = Path()
+      ..moveTo(cx - 37, 148)
+      ..lineTo(cx - 65, 169)
+      ..lineTo(cx - 79, 204)
+      ..lineTo(cx + 79, 204)
+      ..lineTo(cx + 65, 169)
+      ..lineTo(cx + 37, 148)
+      ..lineTo(cx + 22, 160)
+      ..lineTo(cx, 190)
+      ..lineTo(cx - 22, 160)
+      ..close();
+    canvas.drawPath(blazer, _gradient(const Rect.fromLTWH(24, 145, 152, 62), [
+      const Color(0xFF5279C9), const Color(0xFF244A91), const Color(0xFF172F67),
+    ]));
+    final leftLap = Path()
+      ..moveTo(cx - 37, 148)..lineTo(cx - 12, 158)
+      ..lineTo(cx - 1, 188)..lineTo(cx - 27, 174)..close();
+    final rightLap = Path()
+      ..moveTo(cx + 37, 148)..lineTo(cx + 12, 158)
+      ..lineTo(cx + 1, 188)..lineTo(cx + 27, 174)..close();
+    canvas.drawPath(leftLap, _gradient(const Rect.fromLTWH(76, 145, 42, 45), [
+      const Color(0xFF8EACEA), const Color(0xFF385EAA),
+    ]));
+    canvas.drawPath(rightLap, _gradient(const Rect.fromLTWH(82, 145, 42, 45), [
+      const Color(0xFF7699DF), const Color(0xFF294B91),
+    ]));
 
     // Neck with a cast shadow.
     final neck = Rect.fromCenter(center: Offset(cx, 139), width: 38, height: 48);
@@ -1420,7 +1447,27 @@ class _TeacherFacePainter extends CustomPainter {
     canvas.drawOval(faceLight, Paint()
       ..shader = RadialGradient(colors: [const Color(0xFFFFF5E9).withValues(alpha: .62), const Color(0x00FFF5E9)]).createShader(faceLight));
 
-    // Hair cap with side volume and highlighted strands.
+    // Long chestnut-brown hair falls over both shoulders, matching the
+    // friendly Bharat Saathi teacher illustration.
+    final leftHair = Path()
+      ..moveTo(cx - 47, 55)
+      ..quadraticBezierTo(cx - 76, 83, cx - 70, 150)
+      ..quadraticBezierTo(cx - 66, 184, cx - 45, 190)
+      ..quadraticBezierTo(cx - 54, 139, cx - 34, 112)
+      ..close();
+    final rightHair = Path()
+      ..moveTo(cx + 43, 55)
+      ..quadraticBezierTo(cx + 73, 91, cx + 66, 157)
+      ..quadraticBezierTo(cx + 61, 183, cx + 43, 190)
+      ..quadraticBezierTo(cx + 53, 133, cx + 31, 107)
+      ..close();
+    final chestnut = _gradient(const Rect.fromLTWH(30, 18, 150, 176), const [
+      Color(0xFF9A5734), Color(0xFF60321F), Color(0xFF321B17),
+    ]);
+    canvas.drawPath(leftHair, chestnut);
+    canvas.drawPath(rightHair, chestnut);
+
+    // Rounded chestnut hair cap and soft highlights.
     final hair = Path()
       ..moveTo(cx - 49, 82)
       ..quadraticBezierTo(cx - 55, 13, cx - 4, 21)
@@ -1430,10 +1477,10 @@ class _TeacherFacePainter extends CustomPainter {
       ..quadraticBezierTo(cx - 19, 69, cx - 49, 82)
       ..close();
     canvas.drawPath(hair, _gradient(const Rect.fromLTWH(52, 14, 104, 76), const [
-      Color(0xFF34436E), Color(0xFF172342), Color(0xFF080F24),
+      Color(0xFFB87548), Color(0xFF754027), Color(0xFF3A2018),
     ]));
     final hairShine = Paint()
-      ..color = const Color(0xFF9BAAD8).withValues(alpha: .42)
+      ..color = const Color(0xFFE2A06A).withValues(alpha: .55)
       ..strokeWidth = 2.1
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -1456,6 +1503,42 @@ class _TeacherFacePainter extends CustomPainter {
         canvas.drawCircle(Offset(ex - .5, 86.3), 1.35, Paint()..color = Colors.white);
       }
     }
+
+    // Navy-and-silver over-ear headset with a curved padded headband.
+    final band = Path()
+      ..moveTo(cx - 54, 91)
+      ..quadraticBezierTo(cx - 54, 4, cx, 4)
+      ..quadraticBezierTo(cx + 54, 4, cx + 54, 91);
+    canvas.drawPath(band, Paint()
+      ..color = const Color(0xFF26364C)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 10
+      ..strokeCap = StrokeCap.round);
+    canvas.drawPath(band, Paint()
+      ..color = const Color(0xFFB8C6D8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round);
+    for (final side in [-1.0, 1.0]) {
+      final cup = Rect.fromCenter(center: Offset(cx + side * 51, 91), width: 25, height: 43);
+      canvas.drawRRect(RRect.fromRectAndRadius(cup, const Radius.circular(11)),
+        _gradient(cup, [const Color(0xFFE2E9F2), const Color(0xFF657B9A), const Color(0xFF243A59)]));
+      final pad = cup.deflate(5);
+      canvas.drawRRect(RRect.fromRectAndRadius(pad, const Radius.circular(8)),
+        Paint()..color = const Color(0xFF263D61));
+      canvas.drawCircle(Offset(cx + side * 51, 91), 4, Paint()..color = const Color(0xFFB9D4F5));
+    }
+    // Slim microphone boom curves from the left ear cup toward the cheek.
+    final mic = Path()
+      ..moveTo(cx - 59, 108)
+      ..quadraticBezierTo(cx - 62, 132, cx - 34, 132)
+      ..quadraticBezierTo(cx - 20, 132, cx - 13, 128);
+    canvas.drawPath(mic, Paint()
+      ..color = const Color(0xFF26364C)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round);
+    canvas.drawCircle(Offset(cx - 12, 128), 4, Paint()..color = const Color(0xFF92A8C4));
 
     // Nose bridge and soft shadow.
     final nose = Path()

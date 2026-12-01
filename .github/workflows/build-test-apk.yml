@@ -4,6 +4,7 @@ on:
     branches:
       - feature/family-friends-live-location
       - feature/ai-poster-calculator-soundbox
+      - release/eight-core-features
   pull_request:
     branches:
       - main
