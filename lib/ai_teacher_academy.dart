@@ -1309,7 +1309,7 @@ class AnimatedTeacherAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final animation = 'idle';
+    const animation = 'idle';
 
     return SizedBox(
       height: 280,
