@@ -93,10 +93,143 @@ class _PosterToolState extends State<_PosterTool>{
  Uint8List? referenceImage,generatedImage,generatedVideo;
  VideoPlayerController? videoController;
  String imageMime='image/jpeg',creativeMode='creative',generationType='image';
- int videoDuration=5, walletBalancePaise=0;
- bool generating=false;
+ int videoDuration=5, walletBalancePaise=0, _quoteSequence=0;
+ String? selectedModelId, selectedResolution, selectedAspectRatio='9:16', quoteError, modelLoadError;
+ double? quotedPriceInr;
+ bool includeAudio=false, generating=false, modelsLoading=false, priceLoading=false;
+ List<Map<String,dynamic>> videoModels=[];
  String? error,usageMessage;
  @override void initState(){super.initState();_loadWalletBalance();}
+ Map<String,dynamic>? get selectedVideoModel{
+  for(final model in videoModels){if(model['modelId']==selectedModelId)return model;}
+  return null;
+ }
+ List<int> get videoDurations{
+  final values=selectedVideoModel?['supportedDurations'];
+  if(values is List)return values.map((e)=>(e as num).toInt()).toList()..sort();
+  return const <int>[];
+ }
+ List<String> get videoResolutions{
+  final values=selectedVideoModel?['supportedResolutions'];
+  if(values is List&&values.isNotEmpty)return values.map((e)=>e.toString()).toList();
+  return const <String>['720p'];
+ }
+ Future<void> _loadVideoModels()async{
+  if(modelsLoading)return;
+  setState(()=>modelsLoading=true);
+  try{
+   final response=await Supabase.instance.client.functions.invoke('video-model-catalog',body:{'action':'models'});
+   final data=response.data;
+   if(data is! Map||data['models'] is! List)throw Exception(data is Map?data['error']??'मॉडल सूची नहीं मिली।':'मॉडल सूची का response सही नहीं है।');
+   final models=(data['models'] as List).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).where((e)=>e['provider']=='magic_hour').toList();
+   if(!mounted)return;
+   setState(()=>videoModels=models);
+   if(models.isNotEmpty)await _selectVideoModel(models.first['modelId']?.toString());
+   else setState(()=>modelLoadError='अभी कोई वीडियो मॉडल उपलब्ध नहीं है।');
+  }catch(e){if(mounted)setState(()=>modelLoadError=e.toString().replaceFirst('Exception: ',''));}
+  finally{if(mounted)setState(()=>modelsLoading=false);}
+ }
+ Future<void> _selectVideoModel(String? id)async{
+  if(id==null)return;
+  final model=videoModels.firstWhere((e)=>e['modelId']==id);
+  final durations=(model['supportedDurations'] as List? ?? const [5]).map((e)=>(e as num).toInt()).toList()..sort();
+  final resolutions=(model['supportedResolutions'] as List? ?? const []).map((e)=>e.toString()).toList();
+  setState((){
+   selectedModelId=id;
+   videoDuration=durations.contains(5)?5:durations.first;
+   selectedResolution=resolutions.isNotEmpty?resolutions.first:'720p';
+   includeAudio=false;
+   quotedPriceInr=null;
+   quoteError=null;
+  });
+  await _quoteVideo();
+ }
+ Future<void> _quoteVideo()async{
+  if(selectedVideoModel==null||selectedModelId==null)return;
+  final sequence=++_quoteSequence;
+  setState(()=>priceLoading=true);
+  try{
+   final response=await Supabase.instance.client.functions.invoke('video-model-catalog',body:{
+    'action':'quote','modelId':selectedModelId,'durationSeconds':videoDuration,
+    'resolution':selectedResolution??'720p','audio':includeAudio,
+   });
+   final data=response.data;
+   if(data is! Map||data['customerPriceInr']==null)throw Exception(data is Map?data['error']??'इस विकल्प की कीमत नहीं मिली।':'कीमत का response सही नहीं है।');
+   if(!mounted||sequence!=_quoteSequence)return;
+   setState(()=>quotedPriceInr=(data['customerPriceInr'] as num).toDouble());
+  }catch(e){
+   if(mounted&&sequence==_quoteSequence)setState(()=>quoteError=e.toString().replaceFirst('Exception: ',''));
+  }finally{if(mounted&&sequence==_quoteSequence)setState(()=>priceLoading=false);}
+ }
+ Future<void> _generateMagicHourVideo()async{
+  if(brief.text.trim().isEmpty){setState(()=>error='बताएँ कि किस तरह का वीडियो बनाना है।');return;}
+  if(selectedVideoModel==null||quotedPriceInr==null){setState(()=>error=quoteError??'पहले मॉडल की कीमत प्राप्त करें।');return;}
+  final displayPrice='₹'+quotedPriceInr!.toStringAsFixed(2);
+  final confirm=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
+   title:const Text('AI वीडियो जनरेशन'),
+   content:Text(selectedVideoModel!['name'].toString()+' से '+videoDuration.toString()+' सेकंड का वीडियो बनेगा। कुल कीमत '+displayPrice+' है। राशि वॉलेट से कटेगी और वीडियो असफल होने पर वापस होगी। क्या आगे बढ़ना है?'),
+   actions:[
+    TextButton(onPressed:()=>Navigator.pop(context,false),child:const Text('रद्द करें')),
+    FilledButton(onPressed:()=>Navigator.pop(context,true),child:Text(displayPrice+' में बनाएँ')),
+   ],
+  ));
+  if(confirm!=true||!mounted)return;
+  setState(()=>{generating=true,error=null,generatedImage=null,generatedVideo=null,usageMessage=null});
+  try{
+   await videoController?.dispose();
+   videoController=null;
+   final prompt='Create a high-quality, coherent video from this scene brief: '+brief.text.trim()+'. Use professional lighting, clear subject movement, natural camera motion and a polished composition. Keep visual details consistent. Do not add watermarks, fake text, prices or contact details.';
+   final response=await Supabase.instance.client.functions.invoke('video-model-catalog',body:{
+    'action':'generate','modelId':selectedModelId,'durationSeconds':videoDuration,
+    'resolution':selectedResolution??'720p','audio':includeAudio,
+    'aspectRatio':selectedAspectRatio??'9:16','prompt':prompt,
+   });
+   final data=response.data;
+   if(data is! Map)throw Exception('AI सर्वर से सही response नहीं मिला।');
+   if(data['error']!=null)throw Exception(data['error'].toString());
+   final requestId=data['requestId']?.toString();
+   if(requestId==null||requestId.isEmpty)throw Exception('AI सर्वर ने वीडियो जॉब ID नहीं लौटाई।');
+   String? videoUrl;
+   for(var attempt=0;attempt<120;attempt++){
+    await Future.delayed(const Duration(seconds:5));
+    if(!mounted)return;
+    final statusResponse=await Supabase.instance.client.functions.invoke('video-model-catalog',body:{'action':'status','requestId':requestId});
+    final statusData=statusResponse.data;
+    if(statusData is! Map)throw Exception('वीडियो की स्थिति जाँची नहीं जा सकी।');
+    if(statusData['error']!=null)throw Exception(statusData['error'].toString());
+    final status=statusData['status']?.toString()??'IN_PROGRESS';
+    if(status=='COMPLETED'){videoUrl=statusData['videoUrl']?.toString();break;}
+    if(status=='FAILED')throw Exception(statusData['error']?.toString()??'वीडियो नहीं बन पाया। वॉलेट में राशि वापस कर दी गई है।');
+   }
+   if(videoUrl==null||videoUrl.isEmpty)throw Exception('वीडियो अभी प्रोसेस हो रहा है। जॉब सर्वर पर जारी रह सकती है; थोड़ी देर बाद फिर कोशिश करें।');
+   final httpClient=HttpClient();
+   try{
+    final request=await httpClient.getUrl(Uri.parse(videoUrl));
+    final videoResponse=await request.close();
+    if(videoResponse.statusCode!=200)throw Exception('बनी हुई वीडियो डाउनलोड नहीं हो पाई।');
+    final builder=BytesBuilder();
+    await for(final chunk in videoResponse){builder.add(chunk);if(builder.length>100*1024*1024)throw Exception('वीडियो 100 MB से बड़ी है।');}
+    final bytes=builder.takeBytes();
+    if(bytes.isEmpty)throw Exception('AI ने खाली वीडियो लौटाई।');
+    final directory=await getTemporaryDirectory();
+    final file=File(directory.path+'/bharat-saathi-ai-video.mp4');
+    await file.writeAsBytes(bytes,flush:true);
+    final controller=VideoPlayerController.file(file);
+    await controller.initialize();
+    await controller.setLooping(true);
+    if(!mounted){await controller.dispose();return;}
+    setState(()=>generatedVideo=bytes);
+    setState(()=>videoController=controller);
+    await controller.play();
+   }finally{httpClient.close(force:true);}
+   if(mounted){
+    await _loadWalletBalance();
+    setState(()=>usageMessage='इस जनरेशन की कुल कीमत '+displayPrice+' है। बाकी वॉलेट बैलेंस: ₹'+(walletBalancePaise/100).toStringAsFixed(2));
+   }
+  }catch(e){
+   if(mounted)setState(()=>error='जनरेशन नहीं हो पाया: '+e.toString().replaceFirst('Exception: ',''));
+  }finally{if(mounted)setState(()=>generating=false);}
+ }
  Future<void> _loadWalletBalance()async{
   try{final user=Supabase.instance.client.auth.currentUser;if(user==null)return;final row=await Supabase.instance.client.from('commerce_wallets').select('wallet_balance_paise').eq('user_id',user.id).maybeSingle();if(mounted)setState(()=>walletBalancePaise=(row?['wallet_balance_paise'] as num?)?.toInt()??0);}catch(_){}
  }
@@ -113,6 +246,7 @@ class _PosterToolState extends State<_PosterTool>{
   }
  }
  Future<void> _generate()async{
+  if(generationType=='video'){await _generateMagicHourVideo();return;}
   if(brief.text.trim().isEmpty){setState(()=>error=generationType=='video'?'बताएँ कि किस तरह का वीडियो बनाना है।':'बताएँ कि किस तरह की इमेज बनानी है।');return;}
   if(generationType=='video'){
    final confirm=await showDialog<bool>(context:context,builder:(context)=>AlertDialog(
@@ -225,12 +359,68 @@ class _PosterToolState extends State<_PosterTool>{
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children:[
   Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF4338CA),Color(0xFF9333EA),Color(0xFFEC4899)]),borderRadius:BorderRadius.circular(22)),child:const Row(children:[Icon(Icons.auto_awesome,color:Colors.white,size:32),SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('AI Creative Studio',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)),Text('AI से फोटो और पोस्टर बनाएँ',style:TextStyle(color:Colors.white70,fontSize:12))]))])),
   const SizedBox(height:12),
-  Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xFFEFF6FF),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFD8E5FA))),child:Row(children:[const Icon(Icons.account_balance_wallet_outlined,color:Color(0xFF3347A8)),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('आपका रुपये वाला वॉलेट',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:Color(0xFF43516E))),Text('₹${(walletBalancePaise/100).toStringAsFixed(2)}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Color(0xFF25205C)))])),Text(generationType=='image'?'फोटो ₹6':'वीडियो ₹${videoDuration==5?50:100}',style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF16864B)))])),
+  Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xFFEFF6FF),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFD8E5FA))),child:Row(children:[const Icon(Icons.account_balance_wallet_outlined,color:Color(0xFF3347A8)),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('आपका रुपये वाला वॉलेट',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:Color(0xFF43516E))),Text('₹${(walletBalancePaise/100).toStringAsFixed(2)}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Color(0xFF25205C)))])),Text(generationType=='image'?'फोटो ₹6':quotedPriceInr==null?'कीमत जाँची जा रही है...':'वीडियो ₹${quotedPriceInr!.toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF16864B)))])),
   const SizedBox(height:12),
-  SingleChildScrollView(scrollDirection:Axis.horizontal,child:SegmentedButton<String>(segments:const [ButtonSegment(value:'image',label:Text('फोटो / पोस्टर'),icon:Icon(Icons.image_outlined)),ButtonSegment(value:'video',label:Text('वीडियो'),icon:Icon(Icons.video_library_outlined))],selected:{generationType},onSelectionChanged:(v)=>setState(()=>generationType=v.first))),
+  SingleChildScrollView(scrollDirection:Axis.horizontal,child:SegmentedButton<String>(segments:const [ButtonSegment(value:'image',label:Text('फोटो / पोस्टर'),icon:Icon(Icons.image_outlined)),ButtonSegment(value:'video',label:Text('वीडियो'),icon:Icon(Icons.video_library_outlined))],selected:{generationType},onSelectionChanged:(v)async{final next=v.first;setState(()=>generationType=next);if(next=='video'&&videoModels.isEmpty)await _loadVideoModels();if(next=='image')setState(()=>{quotedPriceInr=null,quoteError=null});})),
   if(generationType=='video')...[
-   const SizedBox(height:10),
-   SingleChildScrollView(scrollDirection:Axis.horizontal,child:SegmentedButton<int>(segments:const [ButtonSegment(value:5,label:Text('5 सेकंड • ₹50')),ButtonSegment(value:10,label:Text('10 सेकंड • ₹100'))],selected:{videoDuration},onSelectionChanged:(v)=>setState(()=>videoDuration=v.first))),
+   const SizedBox(height:14),
+   if(modelsLoading)const Center(child:Padding(padding:EdgeInsets.all(12),child:CircularProgressIndicator())),
+   if(modelLoadError!=null)Text(modelLoadError!,style:const TextStyle(color:Colors.red)),
+   if(videoModels.isNotEmpty)...[
+    const Text('वीडियो मॉडल चुनें',style:TextStyle(fontSize:14,fontWeight:FontWeight.w900,color:_ink)),
+    const SizedBox(height:6),
+    DropdownButtonFormField<String>(
+     value:selectedModelId,isExpanded:true,decoration:const InputDecoration(labelText:'AI मॉडल'),
+     items:videoModels.map((model)=>DropdownMenuItem<String>(value:model['modelId']?.toString(),child:Text(model['name']?.toString()??'',overflow:TextOverflow.ellipsis))).toList(),
+     onChanged:generating?null:_selectVideoModel,
+    ),
+    if(selectedVideoModel!=null)...[
+     const SizedBox(height:8),
+     Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFF3F0FF),borderRadius:BorderRadius.circular(14)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(selectedVideoModel!['name']?.toString()??'',style:const TextStyle(fontWeight:FontWeight.w900,color:_ink)),
+      const SizedBox(height:4),
+      Text(selectedVideoModel!['description']?.toString()??'',style:const TextStyle(fontSize:12,color:Colors.blueGrey)),
+      const SizedBox(height:8),
+      Text('उपलब्ध अवधि: '+videoDurations.map((e)=>e.toString()+' सेकंड').join(' • '),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700)),
+      Text('क्वालिटी: '+videoResolutions.join(' • '),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700)),
+      Text(selectedVideoModel!['supportsAudio']==true?'AI ऑडियो उपलब्ध':'इस मॉडल में native audio नहीं है',style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700)),
+     ])),
+     const SizedBox(height:10),
+     DropdownButtonFormField<int>(
+      value:videoDurations.contains(videoDuration)?videoDuration:videoDurations.first,
+      decoration:const InputDecoration(labelText:'वीडियो की अवधि'),
+      items:videoDurations.map((seconds)=>DropdownMenuItem(value:seconds,child:Text(seconds.toString()+' सेकंड'))).toList(),
+      onChanged:generating?null:(value)async{if(value==null)return;setState(()=>videoDuration=value);await _quoteVideo();},
+     ),
+     const SizedBox(height:10),
+     DropdownButtonFormField<String>(
+      value:videoResolutions.contains(selectedResolution)?selectedResolution:videoResolutions.first,
+      decoration:const InputDecoration(labelText:'वीडियो क्वालिटी'),
+      items:videoResolutions.map((resolution)=>DropdownMenuItem(value:resolution,child:Text(resolution))).toList(),
+      onChanged:generating?null:(value)async{if(value==null)return;setState(()=>selectedResolution=value);await _quoteVideo();},
+     ),
+     if(selectedVideoModel!['supportsAudio']==true)CheckboxListTile(
+      contentPadding:EdgeInsets.zero,value:includeAudio,title:const Text('वीडियो में AI ऑडियो भी बनाएँ'),
+      subtitle:const Text('ऑडियो चुनने पर कीमत मॉडल के हिसाब से बदल सकती है।'),
+      onChanged:generating?null:(value)async{setState(()=>includeAudio=value==true);await _quoteVideo();},
+     ),
+     const SizedBox(height:6),
+     DropdownButtonFormField<String>(
+      value:selectedAspectRatio,
+      decoration:const InputDecoration(labelText:'वीडियो का आकार'),
+      items:const [
+       DropdownMenuItem(value:'9:16',child:Text('9:16 • मोबाइल / Reels')),
+       DropdownMenuItem(value:'16:9',child:Text('16:9 • YouTube / Landscape')),
+       DropdownMenuItem(value:'1:1',child:Text('1:1 • Square')),
+      ],
+      onChanged:(value)=>setState(()=>selectedAspectRatio=value),
+     ),
+     const SizedBox(height:8),
+     if(priceLoading)const LinearProgressIndicator(),
+     if(quotedPriceInr!=null)Text('आपकी कुल कीमत: ₹'+quotedPriceInr!.toStringAsFixed(2),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:Color(0xFF16864B))),
+     if(quoteError!=null)Text(quoteError!,style:const TextStyle(fontSize:11,color:Colors.red)),
+    ],
+   ],
   ],
   const SizedBox(height:10),
   SingleChildScrollView(scrollDirection:Axis.horizontal,child:SegmentedButton<String>(segments:const [ButtonSegment(value:'creative',label:Text('अपनी पसंद का')),ButtonSegment(value:'shop',label:Text('दुकान / बिजनेस'))],selected:{creativeMode},onSelectionChanged:(v)=>setState(()=>creativeMode=v.first))),
@@ -242,10 +432,12 @@ class _PosterToolState extends State<_PosterTool>{
   const SizedBox(height:10),
   TextField(controller:brief,maxLines:4,decoration:InputDecoration(labelText:generationType=='video'?'किस तरह का वीडियो चाहिए?':'किस तरह की फोटो / डिजाइन चाहिए?',hintText:creativeMode=='shop'?'जैसे दिवाली ऑफर, प्रोडक्ट विज्ञापन, दुकान का बैनर...':'जैसे जन्मदिन, शादी, त्योहार, फोटो एडिट, वॉलपेपर, सोशल मीडिया आर्ट...')),
   const SizedBox(height:10),
-  OutlinedButton.icon(onPressed:generating?null:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined),label:Text(referenceImage==null?'अपनी फोटो जोड़ें (वैकल्पिक)':'फोटो चुनी गई — बदलने के लिए टैप करें')),
-  if(referenceImage!=null)Padding(padding:const EdgeInsets.only(top:8),child:ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.memory(referenceImage!,height:130,fit:BoxFit.contain))),
+  if(generationType=='image')...[
+   OutlinedButton.icon(onPressed:generating?null:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined),label:Text(referenceImage==null?'अपनी फोटो जोड़ें (वैकल्पिक)':'फोटो चुनी गई — बदलने के लिए टैप करें')),
+   if(referenceImage!=null)Padding(padding:const EdgeInsets.only(top:8),child:ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.memory(referenceImage!,height:130,fit:BoxFit.contain))),
+  ],
   const SizedBox(height:12),
-  FilledButton.icon(onPressed:generating?null:_generate,icon:generating?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.auto_awesome),label:Text(generating?'AI तैयार कर रहा है...':generationType=='video'?'AI वीडियो बनाएँ':'AI फोटो / पोस्टर बनाएँ')),
+  FilledButton.icon(onPressed:generating||priceLoading||(generationType=='video'&&(selectedVideoModel==null||quotedPriceInr==null))?null:_generate,icon:generating?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.auto_awesome),label:Text(generating?'AI तैयार कर रहा है...':generationType=='video'?'AI वीडियो बनाएँ':'AI फोटो / पोस्टर बनाएँ')),
   if(error!=null)Padding(padding:const EdgeInsets.only(top:10),child:Text(error!,style:const TextStyle(color:Colors.red,fontSize:12))),
   if(usageMessage!=null)Padding(padding:const EdgeInsets.only(top:10),child:Text(usageMessage!,style:const TextStyle(color:Color(0xFF0F8A69),fontWeight:FontWeight.w700))),
   if(videoController!=null&&videoController!.value.isInitialized)...[
