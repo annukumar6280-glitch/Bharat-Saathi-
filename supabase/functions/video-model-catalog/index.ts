@@ -169,6 +169,182 @@ async function getFalQuote(model: any, duration: number, resolution: string, aud
   return { finalInr, amountPaise: Math.ceil(finalInr * 100), livePriceUsed };
 }
 
+let lastFalCatalogSyncAt = 0;
+
+function resolveFalSchema(schema: any, spec: any, depth = 0): any {
+  if (!schema || depth > 8) return schema ?? {};
+  if (typeof schema.$ref === "string") {
+    const name = schema.$ref.split("/").pop();
+    return resolveFalSchema(spec?.components?.schemas?.[name] ?? spec?.definitions?.[name], spec, depth + 1);
+  }
+  if (Array.isArray(schema.allOf)) {
+    return schema.allOf.reduce((merged: any, part: any) => {
+      const resolved = resolveFalSchema(part, spec, depth + 1);
+      return { ...merged, ...resolved, properties: { ...(merged.properties ?? {}), ...(resolved?.properties ?? {}) }, required: [...new Set([...(merged.required ?? []), ...(resolved?.required ?? [])])] };
+    }, { ...schema });
+  }
+  return schema;
+}
+
+function enumValues(property: any): any[] {
+  if (Array.isArray(property?.enum)) return property.enum;
+  for (const key of ["anyOf", "oneOf"]) {
+    if (Array.isArray(property?.[key])) {
+      const values = property[key].flatMap((item: any) => Array.isArray(item?.enum) ? item.enum : []);
+      if (values.length) return values;
+    }
+  }
+  return [];
+}
+
+function falDurationNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return Math.round(value);
+  if (typeof value !== "string") return null;
+  const match = value.match(/[0-9]+(?:\\.[0-9]+)?/);
+  if (!match) return null;
+  const number = Number(match[0]);
+  return Number.isFinite(number) && number >= 1 && number <= 60 ? Math.round(number) : null;
+}
+
+async function syncFalCatalog(admin: ReturnType<typeof createClient>) {
+  if (Date.now() - lastFalCatalogSyncAt < 10 * 60 * 1000) return;
+  const pages: any[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 5; page++) {
+    const url = new URL("https://api.fal.ai/v1/models");
+    url.searchParams.set("category", "text-to-video");
+    url.searchParams.set("status", "active");
+    url.searchParams.set("limit", "100");
+    url.searchParams.set("expand", "openapi-3.0");
+    if (cursor) url.searchParams.set("cursor", cursor);
+    const key = Deno.env.get("FAL_KEY");
+    const response = await fetch(url, {
+      headers: { "Accept": "application/json", ...(key ? { "Authorization": `Key ${key}` } : {}) },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new Error(`fal model catalog returned HTTP ${response.status}`);
+    const payload = await response.json().catch(() => ({}));
+    pages.push(...(Array.isArray(payload?.models) ? payload.models : []));
+    cursor = typeof payload?.next_cursor === "string" ? payload.next_cursor : null;
+    if (!cursor) break;
+  }
+
+  const rows: any[] = [];
+  for (const item of pages) {
+    const endpointId = String(item?.endpoint_id ?? "");
+    const metadata = item?.metadata ?? {};
+    if (!endpointId || metadata?.category !== "text-to-video" || metadata?.status !== "active") continue;
+    if (metadata?.license_type !== "commercial") continue;
+    const spec = item?.openapi;
+    if (!spec || spec?.error) continue;
+    const operations = Object.values(spec?.paths ?? {}) as any[];
+    const post = operations.map((path: any) => path?.post).find(Boolean);
+    const rawSchema = post?.requestBody?.content?.["application/json"]?.schema;
+    const inputSchema = resolveFalSchema(rawSchema, spec);
+    const properties = inputSchema?.properties ?? {};
+    const required = Array.isArray(inputSchema?.required) ? inputSchema.required : [];
+    const promptField = ["prompt", "text_prompt", "description"].find((key) => properties[key]);
+    const durationField = ["duration", "duration_seconds", "video_duration", "seconds"].find((key) => properties[key]);
+    if (!promptField || !durationField) continue;
+    const durationProperty = properties[durationField];
+    const rawDurations = enumValues(durationProperty);
+    let durations = rawDurations.map(falDurationNumber).filter((value: number | null): value is number => value !== null);
+    if (!durations.length && Number.isFinite(Number(durationProperty?.minimum)) && Number.isFinite(Number(durationProperty?.maximum))) {
+      const minimum = Math.max(1, Math.ceil(Number(durationProperty.minimum)));
+      const maximum = Math.min(60, Math.floor(Number(durationProperty.maximum)));
+      const step = Math.max(1, Number(durationProperty?.multipleOf ?? 1));
+      for (let value = minimum; value <= maximum; value += step) durations.push(value);
+    }
+    durations = [...new Set(durations)].sort((a: number, b: number) => a - b);
+    if (!durations.length) continue;
+
+    const resolutionField = ["resolution", "video_resolution", "quality"].find((key) => properties[key] && enumValues(properties[key]).length);
+    const aspectField = ["aspect_ratio", "aspectRatio"].find((key) => properties[key]);
+    const audioField = ["generate_audio", "audio", "with_audio"].find((key) => properties[key] && properties[key].type === "boolean");
+    const resolutions = resolutionField ? enumValues(properties[resolutionField]).map(String) : [];
+    const aspectRatios = aspectField && enumValues(properties[aspectField]).length
+      ? enumValues(properties[aspectField]).map(String)
+      : ["16:9", "9:16"];
+    const requiredDefaults: Record<string, unknown> = {};
+    let unsupportedRequired = false;
+    for (const field of required) {
+      if ([promptField, durationField, resolutionField, aspectField, audioField].includes(field)) continue;
+      const property = properties[field];
+      if (property && Object.prototype.hasOwnProperty.call(property, "default")) requiredDefaults[field] = property.default;
+      else if (property && enumValues(property).length) requiredDefaults[field] = enumValues(property)[0];
+      else unsupportedRequired = true;
+    }
+    if (unsupportedRequired) continue;
+
+    const description = String(metadata?.description ?? "fal.ai text-to-video generation endpoint.");
+    const hasNativeAudio = /native audio|synchronized audio|audio and video together/i.test(description);
+    rows.push({
+      provider: "fal.ai",
+      model_id: endpointId,
+      display_name: String(metadata?.display_name ?? endpointId),
+      description: description.slice(0, 1200),
+      supported_durations: durations,
+      supported_resolutions: resolutions,
+      supported_aspect_ratios: aspectRatios,
+      supports_audio: Boolean(audioField || hasNativeAudio),
+      audio_pricing_note: audioField ? "Audio can be toggled; final quote uses fal's current endpoint price." : hasNativeAudio ? "Native synchronized audio is included by this model." : "This endpoint does not expose an audio option.",
+      pricing_note: "Live fal pricing API is queried when the customer selects this model.",
+      source_url: `https://fal.ai/models/${endpointId}`,
+      is_customer_enabled: true,
+      generation_modes: ["text_to_video"],
+      commercial_use_note: "fal catalog currently marks this endpoint for commercial use.",
+      fal_audio_mode: audioField ? "optional" : hasNativeAudio ? "native" : "none",
+      fal_input_schema: {
+        promptField,
+        durationField,
+        durationType: durationProperty?.type ?? "string",
+        durationEnum: rawDurations,
+        resolutionField: resolutionField ?? null,
+        aspectRatioField: aspectField ?? null,
+        audioField: audioField ?? null,
+        requiredDefaults,
+      },
+    });
+  }
+  if (rows.length) {
+    const { error } = await admin.from("ai_video_model_catalog").upsert(rows, { onConflict: "provider,model_id" });
+    if (error) throw new Error("Could not save fal.ai model catalog: " + error.message);
+  }
+  lastFalCatalogSyncAt = Date.now();
+}
+
+function buildFalInput(model: any, prompt: string, duration: number, resolution: string, aspectRatio: string, audio: boolean): Record<string, unknown> {
+  const schema = model?.fal_input_schema;
+  if (schema && typeof schema === "object" && schema.promptField && schema.durationField) {
+    const input: Record<string, unknown> = { ...(schema.requiredDefaults ?? {}) };
+    input[schema.promptField] = prompt;
+    const rawDuration = Array.isArray(schema.durationEnum)
+      ? schema.durationEnum.find((value: unknown) => falDurationNumber(value) === duration)
+      : undefined;
+    if (rawDuration !== undefined) input[schema.durationField] = rawDuration;
+    else input[schema.durationField] = schema.durationType === "string" ? String(duration) : duration;
+    if (schema.resolutionField && Array.isArray(model.supported_resolutions) && model.supported_resolutions.includes(resolution)) input[schema.resolutionField] = resolution;
+    if (schema.aspectRatioField && Array.isArray(model.supported_aspect_ratios) && model.supported_aspect_ratios.includes(aspectRatio)) input[schema.aspectRatioField] = aspectRatio;
+    if (schema.audioField) input[schema.audioField] = audio;
+    return input;
+  }
+  const input: Record<string, unknown> = { prompt };
+  const modelId = String(model?.model_id ?? "").toLowerCase();
+  if (modelId.includes("kling-video/v2.5")) {
+    Object.assign(input, { duration: String(duration), aspect_ratio: aspectRatio, enable_safety_checker: true, negative_prompt: "blur, distort, flicker, low quality, watermark, unreadable text", cfg_scale: 0.5 });
+  } else {
+    input.duration = duration;
+    input.aspect_ratio = aspectRatio;
+    if (Array.isArray(model.supported_resolutions) && model.supported_resolutions.includes(resolution)) input.resolution = resolution;
+    if (model.fal_audio_mode === "optional") input.generate_audio = audio;
+    if (modelId.includes("veo3.1")) input.duration = `${duration}s`;
+    if (modelId.includes("kling-video/v3")) input.duration = String(duration);
+    if (modelId.includes("seedance")) input.generate_audio = true;
+    if (modelId.includes("minimax/h3")) input.duration = String(duration);
+  }
+  return input;
+}
+
 function toCustomerModel(row: any) {
   return {
     provider: row.provider,
@@ -381,6 +557,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === "models") {
+    try { await syncFalCatalog(admin); } catch (_) { /* Keep the last known catalog available when fal discovery is temporarily unavailable. */ }
     const { data, error } = await admin.from("ai_video_model_catalog")
       .select("provider,model_id,display_name,description,supported_durations,supported_resolutions,supported_aspect_ratios,supports_audio,audio_pricing_note,is_customer_enabled,generation_modes,fal_audio_mode")
       .eq("is_customer_enabled", true)
@@ -399,7 +576,7 @@ Deno.serve(async (req: Request) => {
   if (!["magic_hour", "fal.ai", "gemini"].includes(provider)) return json({ error: "Unsupported video provider." }, 400);
 
   const { data: model, error: modelError } = await admin.from("ai_video_model_catalog")
-    .select("provider,model_id,display_name,supported_durations,supported_resolutions,supported_aspect_ratios,supports_audio,is_customer_enabled,starting_api_price_usd_per_second,fal_audio_mode")
+    .select("provider,model_id,display_name,supported_durations,supported_resolutions,supported_aspect_ratios,supports_audio,is_customer_enabled,starting_api_price_usd_per_second,fal_audio_mode,fal_input_schema")
     .eq("provider", provider)
     .eq("model_id", modelId)
     .maybeSingle();
@@ -542,28 +719,7 @@ Deno.serve(async (req: Request) => {
         walletBalanceInr: (Number(charge?.walletBalancePaise ?? 0) / 100).toFixed(2),
       }, 402);
       try {
-        const input: Record<string, unknown> = { prompt };
-        const falModelId = modelId.toLowerCase();
-        if (falModelId.includes("kling-video/v2.5")) {
-          Object.assign(input, {
-            duration: String(duration),
-            aspect_ratio: aspectRatio,
-            enable_safety_checker: true,
-            negative_prompt: "blur, distort, flicker, low quality, watermark, unreadable text",
-            cfg_scale: 0.5,
-          });
-        } else {
-          input.duration = duration;
-          input.aspect_ratio = aspectRatio;
-          if (Array.isArray(model.supported_resolutions) && model.supported_resolutions.includes(resolution)) {
-            input.resolution = resolution;
-          }
-          if (model.fal_audio_mode === "optional") input.generate_audio = audio;
-          if (falModelId.includes("veo3.1")) input.duration = `${duration}s`;
-          if (falModelId.includes("kling-video/v3")) input.duration = String(duration);
-          if (falModelId.includes("seedance")) input.generate_audio = true;
-          if (falModelId.includes("minimax/h3")) input.duration = String(duration);
-        }
+        const input = buildFalInput(model, prompt, duration, resolution, aspectRatio, audio);
         const submit = await fetch(`https://queue.fal.run/${modelId}`, {
           method: "POST",
           headers: { "Authorization": `Key ${falKey}`, "Content-Type": "application/json" },
