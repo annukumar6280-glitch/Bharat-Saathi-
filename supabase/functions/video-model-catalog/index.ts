@@ -398,7 +398,7 @@ Deno.serve(async (req: Request) => {
   if (!["magic_hour", "fal.ai", "gemini"].includes(provider)) return json({ error: "Unsupported video provider." }, 400);
 
   const { data: model, error: modelError } = await admin.from("ai_video_model_catalog")
-    .select("provider,model_id,display_name,supported_durations,supported_resolutions,supported_aspect_ratios,supports_audio,is_customer_enabled,starting_api_price_usd_per_second")
+    .select("provider,model_id,display_name,supported_durations,supported_resolutions,supported_aspect_ratios,supports_audio,is_customer_enabled,starting_api_price_usd_per_second,fal_audio_mode")
     .eq("provider", provider)
     .eq("model_id", modelId)
     .maybeSingle();
@@ -541,13 +541,28 @@ Deno.serve(async (req: Request) => {
         walletBalanceInr: (Number(charge?.walletBalancePaise ?? 0) / 100).toFixed(2),
       }, 402);
       try {
-        const input = {
-          prompt,
-          duration: String(duration),
-          enable_safety_checker: true,
-          negative_prompt: "blur, distort, flicker, low quality, watermark, unreadable text",
-          aspect_ratio: aspectRatio,
-        };
+        const input: Record<string, unknown> = { prompt };
+        const falModelId = modelId.toLowerCase();
+        if (falModelId.includes("kling-video/v2.5")) {
+          Object.assign(input, {
+            duration: String(duration),
+            aspect_ratio: aspectRatio,
+            enable_safety_checker: true,
+            negative_prompt: "blur, distort, flicker, low quality, watermark, unreadable text",
+            cfg_scale: 0.5,
+          });
+        } else {
+          input.duration = duration;
+          input.aspect_ratio = aspectRatio;
+          if (Array.isArray(model.supported_resolutions) && model.supported_resolutions.includes(resolution)) {
+            input.resolution = resolution;
+          }
+          if (model.fal_audio_mode === "optional") input.generate_audio = audio;
+          if (falModelId.includes("veo3.1")) input.duration = `${duration}s`;
+          if (falModelId.includes("kling-video/v3")) input.duration = String(duration);
+          if (falModelId.includes("seedance")) input.generate_audio = true;
+          if (falModelId.includes("minimax/h3")) input.duration = String(duration);
+        }
         const submit = await fetch(`https://queue.fal.run/${modelId}`, {
           method: "POST",
           headers: { "Authorization": `Key ${falKey}`, "Content-Type": "application/json" },
