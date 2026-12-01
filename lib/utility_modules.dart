@@ -111,8 +111,8 @@ class _PosterToolState extends State<_PosterTool>{
  }
  List<String> get videoResolutions{
   final values=selectedVideoModel?['supportedResolutions'];
-  if(values is List&&values.isNotEmpty)return values.map((e)=>e.toString()).toList();
-  return const <String>['720p'];
+  if(values is List)return values.map((e)=>e.toString()).toList();
+  return const <String>[];
  }
  List<String> get videoAspectRatios{
   final values=selectedVideoModel?['aspectRatios'];
@@ -129,7 +129,7 @@ class _PosterToolState extends State<_PosterTool>{
    final response=await Supabase.instance.client.functions.invoke('video-model-catalog',body:{'action':'models'});
    final data=response.data;
    if(data is! Map||data['models'] is! List)throw Exception(data is Map?data['error']??'मॉडल सूची नहीं मिली।':'मॉडल सूची का response सही नहीं है।');
-   final models=(data['models'] as List).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).where((e)=>e['provider']=='magic_hour').toList();
+   final models=(data['models'] as List).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();
    if(!mounted)return;
    setState(()=>videoModels=models);
    if(models.isNotEmpty)await _selectVideoModel(models.first['modelId']?.toString());
@@ -145,7 +145,7 @@ class _PosterToolState extends State<_PosterTool>{
   setState((){
    selectedModelId=id;
    videoDuration=durations.contains(5)?5:durations.first;
-   selectedResolution=resolutions.isNotEmpty?resolutions.first:'720p';
+   selectedResolution=resolutions.isNotEmpty?resolutions.first:null;
    includeAudio=false;
    final ratios=(model['aspectRatios'] as List? ?? const ['9:16','16:9']).map((e)=>e.toString()).toList();
    selectedAspectRatio=ratios.contains('9:16')?'9:16':ratios.first;
@@ -160,7 +160,7 @@ class _PosterToolState extends State<_PosterTool>{
   setState((){priceLoading=true;quotedPriceInr=null;quoteError=null;});
   try{
    final response=await Supabase.instance.client.functions.invoke('video-model-catalog',body:{
-    'action':'quote','modelId':selectedModelId,'durationSeconds':videoDuration,
+    'action':'quote','provider':selectedVideoModel?['provider'],'modelId':selectedModelId,'durationSeconds':videoDuration,
     'resolution':selectedResolution??'720p','audio':includeAudio,
    });
    final data=response.data;
@@ -190,7 +190,7 @@ class _PosterToolState extends State<_PosterTool>{
    videoController=null;
    final prompt='Create a high-quality, coherent video from this scene brief: '+brief.text.trim()+'. Use professional lighting, clear subject movement, natural camera motion and a polished composition. Keep visual details consistent. Do not add watermarks, fake text, prices or contact details.';
    final response=await Supabase.instance.client.functions.invoke('video-model-catalog',body:{
-    'action':'generate','modelId':selectedModelId,'durationSeconds':videoDuration,
+    'action':'generate','provider':selectedVideoModel?['provider'],'modelId':selectedModelId,'durationSeconds':videoDuration,
     'resolution':selectedResolution??'720p','audio':includeAudio,
     'aspectRatio':selectedAspectRatio??'9:16','prompt':prompt,
    });
@@ -381,7 +381,7 @@ class _PosterToolState extends State<_PosterTool>{
     const SizedBox(height:6),
     DropdownButtonFormField<String>(
      key:ValueKey('model-'+(selectedModelId??'none')),initialValue:selectedModelId,isExpanded:true,decoration:const InputDecoration(labelText:'AI मॉडल'),
-     items:videoModels.map((model)=>DropdownMenuItem<String>(value:model['modelId']?.toString(),child:Text(model['name']?.toString()??'',overflow:TextOverflow.ellipsis))).toList(),
+     items:videoModels.map((model)=>DropdownMenuItem<String>(value:model['modelId']?.toString(),child:Text((model['name']?.toString()??'')+' • '+(model['provider']?.toString()??''),overflow:TextOverflow.ellipsis))).toList(),
      onChanged:generating?null:_selectVideoModel,
     ),
     if(selectedVideoModel!=null)...[
@@ -403,8 +403,8 @@ class _PosterToolState extends State<_PosterTool>{
       onChanged:generating?null:(value)async{if(value==null)return;setState(()=>videoDuration=value);await _quoteVideo();},
      ),
      const SizedBox(height:10),
-     DropdownButtonFormField<String>(
-      key:ValueKey('resolution-'+selectedModelId.toString()+'-'+(selectedResolution??'720p')),initialValue:videoResolutions.contains(selectedResolution)?selectedResolution:videoResolutions.first,
+     if(videoResolutions.isNotEmpty)DropdownButtonFormField<String>(
+      key:ValueKey('resolution-'+selectedModelId.toString()+'-'+(selectedResolution??videoResolutions.first)),initialValue:videoResolutions.contains(selectedResolution)?selectedResolution:videoResolutions.first,
       decoration:const InputDecoration(labelText:'वीडियो क्वालिटी'),
       items:videoResolutions.map((resolution)=>DropdownMenuItem(value:resolution,child:Text(resolution))).toList(),
       onChanged:generating?null:(value)async{if(value==null)return;setState(()=>selectedResolution=value);await _quoteVideo();},
