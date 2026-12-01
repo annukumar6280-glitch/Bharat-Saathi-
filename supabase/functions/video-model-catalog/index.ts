@@ -117,13 +117,56 @@ function getGeminiQuote(model: any, duration: number) {
   return { finalInr, amountPaise: Math.ceil(finalInr * 100) };
 }
 
-function getFalQuote(model: any, duration: number) {
-  const usdPerSecond = Number(model.starting_api_price_usd_per_second);
-  if (!Number.isFinite(usdPerSecond) || usdPerSecond <= 0) throw new Error("fal.ai model pricing is not configured.");
+async function getFalQuote(model: any, duration: number, resolution: string, audio: boolean, aspectRatio: string) {
+  const falKey = Deno.env.get("FAL_KEY");
+  if (!falKey) throw new Error("FAL_KEY is not configured in Supabase Secrets.");
+  let providerCostUsd = 0;
+  let livePriceUsed = false;
+  const pricingUrl = new URL("https://api.fal.ai/v1/models/pricing");
+  pricingUrl.searchParams.set("endpoint_id", String(model.model_id));
+  const response = await fetch(pricingUrl, { headers: { "Authorization": `Key ${falKey}`, "Accept": "application/json" } });
+  if (response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    const prices = Array.isArray(payload?.prices) ? payload.prices : [];
+    const endpointPrices = prices.filter((p: any) => !p?.endpoint_id || p.endpoint_id === model.model_id);
+    if (endpointPrices.length) {
+      const resolutionPrices = endpointPrices.filter((p: any) => !p?.resolution || String(p.resolution).toLowerCase() === resolution.toLowerCase());
+      const candidates = resolutionPrices.length ? resolutionPrices : endpointPrices;
+      const price = candidates.reduce((best: any, current: any) =>
+        !best || Number(current?.unit_price) > Number(best?.unit_price) ? current : best, null);
+      const unitPrice = Number(price?.unit_price);
+      const unit = String(price?.unit ?? "").toLowerCase();
+      if (Number.isFinite(unitPrice) && unitPrice > 0) {
+        if (unit.includes("second")) {
+          providerCostUsd = unitPrice * duration;
+          livePriceUsed = true;
+        } else if (unit.includes("1000") && unit.includes("token")) {
+          const dimensions: Record<string, [number, number]> = {
+            "360p": [640, 360], "480p": [854, 480], "720p": [1280, 720],
+            "768p": [1366, 768], "1080p": [1920, 1080], "2k": [2560, 1440], "4k": [3840, 2160],
+          };
+          const [width, height] = dimensions[resolution.toLowerCase()] ?? dimensions["720p"];
+          const tokens = Math.ceil((width * height * 24 * duration) / 1024);
+          providerCostUsd = (tokens / 1000) * unitPrice;
+          livePriceUsed = true;
+        } else if (/^(video|request|generation|output)$/.test(unit)) {
+          providerCostUsd = unitPrice;
+          livePriceUsed = true;
+        }
+      }
+    }
+  }
+  if (!livePriceUsed) {
+    const fallbackRate = Number(model.starting_api_price_usd_per_second);
+    if (!Number.isFinite(fallbackRate) || fallbackRate <= 0) {
+      throw new Error("fal.ai did not return a usable live price for this model. This model is temporarily unavailable for paid generation.");
+    }
+    providerCostUsd = fallbackRate * duration;
+  }
   const usdInr = numEnv("USD_INR_RATE", DEFAULT_USD_INR);
-  const providerCostInr = usdPerSecond * duration * usdInr;
+  const providerCostInr = providerCostUsd * usdInr;
   const finalInr = Math.ceil((providerCostInr + duration * 2) * 100) / 100;
-  return { finalInr, amountPaise: Math.ceil(finalInr * 100) };
+  return { finalInr, amountPaise: Math.ceil(finalInr * 100), livePriceUsed };
 }
 
 function toCustomerModel(row: any) {
@@ -373,7 +416,7 @@ Deno.serve(async (req: Request) => {
       const q = provider === "magic_hour"
         ? await getQuote(modelId, duration, resolution, audio)
         : provider === "fal.ai"
-          ? getFalQuote(model, duration)
+          ? await getFalQuote(model, duration, resolution, audio, typeof body.aspectRatio === 'string' ? body.aspectRatio : '9:16')
           : getGeminiQuote(model, duration);
       return json({
         ok: true,
@@ -410,7 +453,7 @@ Deno.serve(async (req: Request) => {
       quote = provider === "magic_hour"
         ? await getQuote(modelId, duration, resolution, audio)
         : provider === "fal.ai"
-          ? getFalQuote(model, duration)
+          ? await getFalQuote(model, duration, resolution, audio, typeof body.aspectRatio === 'string' ? body.aspectRatio : '9:16')
           : getGeminiQuote(model, duration);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not estimate video price.";
