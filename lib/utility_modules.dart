@@ -132,8 +132,8 @@ class _PosterToolState extends State<_PosterTool>{
    final models=(data['models'] as List).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();
    if(!mounted)return;
    setState(()=>videoModels=models);
-   if(models.isNotEmpty)await _selectVideoModel(models.first['modelId']?.toString());
-   else setState(()=>modelLoadError='अभी कोई वीडियो मॉडल उपलब्ध नहीं है।');
+   if(models.isNotEmpty){await _selectVideoModel(models.first['modelId']?.toString());}
+   else{setState(()=>modelLoadError='अभी कोई वीडियो मॉडल उपलब्ध नहीं है।');}
   }catch(e){if(mounted)setState(()=>modelLoadError=e.toString().replaceFirst('Exception: ',''));}
   finally{if(mounted)setState(()=>modelsLoading=false);}
  }
