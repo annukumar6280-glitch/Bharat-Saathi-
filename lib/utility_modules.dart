@@ -393,7 +393,7 @@ class _PosterToolState extends State<_PosterTool>{
       const SizedBox(height:8),
       Text('उपलब्ध अवधि: '+videoDurations.map((e)=>e.toString()+' सेकंड').join(' • '),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700)),
       Text('क्वालिटी: '+videoResolutions.join(' • '),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700)),
-      Text(selectedVideoModel!['supportsAudio']==true?'AI ऑडियो उपलब्ध':'इस मॉडल में native audio नहीं है',style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700)),
+      Text(selectedVideoModel!['audioNote']?.toString()??(selectedVideoModel!['supportsAudio']==true?'AI ऑडियो उपलब्ध':'इस मॉडल में native audio नहीं है'),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w700)),
      ])),
      const SizedBox(height:10),
      DropdownButtonFormField<int>(
