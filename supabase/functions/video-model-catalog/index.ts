@@ -9,6 +9,14 @@ const MH_BASE = "https://api.magichour.ai";
 const DEFAULT_USD_INR = 92.2452;
 const DEFAULT_USD_PER_CREDIT = 0.0025; // $1 / 400 credits, public credit-pack rate
 
+// Keep the customer-facing fal.ai catalog limited to the three competitively priced endpoints
+// selected after comparing current public per-second rates. Other fal endpoints stay hidden.
+const LOW_COST_FAL_VIDEO_ALLOWLIST = new Set([
+  "heygen/heygen-video/text-to-video",
+  "minimax/h3-max-turbo/text-to-video",
+  "xai/grok-imagine-video/text-to-video",
+]);
+
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -302,7 +310,7 @@ async function syncFalCatalog(admin: ReturnType<typeof createClient>) {
       audio_pricing_note: audioField ? "Audio can be toggled; final quote uses fal's current endpoint price." : hasNativeAudio ? "Native synchronized audio is included by this model." : "This endpoint does not expose an audio option.",
       pricing_note: "Live fal pricing API is queried when the customer selects this model.",
       source_url: `https://fal.ai/models/${endpointId}`,
-      is_customer_enabled: true,
+      is_customer_enabled: LOW_COST_FAL_VIDEO_ALLOWLIST.has(endpointId),
       generation_modes: ["text_to_video"],
       commercial_use_note: "fal catalog currently marks this endpoint for commercial use.",
       fal_audio_mode: audioField ? "optional" : hasNativeAudio ? "native" : "none",
