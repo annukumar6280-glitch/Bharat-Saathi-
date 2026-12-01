@@ -123,9 +123,6 @@ class _PosterToolState extends State<_PosterTool>{
   if(modelsLoading)return;
   setState(()=>modelsLoading=true);
   try{
-   final healthResponse=await Supabase.instance.client.functions.invoke('video-model-catalog',body:{'action':'health'});
-   final health=healthResponse.data;
-   if(health is! Map||health['magicHourApiConnected']!=true)throw Exception(health is Map?health['error']??'Magic Hour API कनेक्ट नहीं हुआ।':'Magic Hour API की जाँच नहीं हो पाई।');
    final response=await Supabase.instance.client.functions.invoke('video-model-catalog',body:{'action':'models'});
    final data=response.data;
    if(data is! Map||data['models'] is! List)throw Exception(data is Map?data['error']??'मॉडल सूची नहीं मिली।':'मॉडल सूची का response सही नहीं है।');
