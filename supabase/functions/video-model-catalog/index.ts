@@ -108,6 +108,15 @@ async function getQuote(modelId: string, duration: number, resolution: string, a
     usdPerCredit,
   };
 }
+function getFalQuote(model: any, duration: number) {
+  const usdPerSecond = Number(model.starting_api_price_usd_per_second);
+  if (!Number.isFinite(usdPerSecond) || usdPerSecond <= 0) throw new Error("fal.ai model pricing is not configured.");
+  const usdInr = numEnv("USD_INR_RATE", DEFAULT_USD_INR);
+  const providerCostInr = usdPerSecond * duration * usdInr;
+  const finalInr = Math.ceil((providerCostInr + duration * 2) * 100) / 100;
+  return { finalInr, amountPaise: Math.ceil(finalInr * 100) };
+}
+
 function toCustomerModel(row: any) {
   return {
     provider: row.provider,
@@ -126,6 +135,44 @@ function toCustomerModel(row: any) {
 
 async function handleStatus(body: Record<string, unknown>, userId: string, admin: ReturnType<typeof createClient>): Promise<Response> {
     const requestId = typeof body.requestId === "string" ? body.requestId : "";
+    if (requestId.startsWith("fal_")) {
+      const falKey = Deno.env.get("FAL_KEY");
+      if (!falKey) return json({ error: "FAL_KEY is not configured in Supabase Secrets." }, 503);
+      const { data: falJob, error: falJobError } = await admin.from("ai_video_jobs")
+        .select("request_id,user_id,status,model_id")
+        .eq("request_id", requestId).eq("user_id", userId).eq("provider", "fal.ai").maybeSingle();
+      if (falJobError || !falJob) return json({ error: "Video request not found." }, 404);
+      const rawId = requestId.slice(4);
+      const modelPath = String(falJob.model_id ?? "");
+      try {
+        const statusResponse = await fetch(`https://queue.fal.run/${modelPath}/requests/${encodeURIComponent(rawId)}/status`, {
+          headers: { "Authorization": `Key ${falKey}` },
+        });
+        const statusData = await statusResponse.json().catch(() => ({}));
+        if (!statusResponse.ok) throw new Error(`fal.ai status check failed (HTTP ${statusResponse.status}).`);
+        const falStatus = String(statusData?.status ?? "IN_PROGRESS");
+        if (falStatus === "COMPLETED") {
+          const resultResponse = await fetch(`https://queue.fal.run/${modelPath}/requests/${encodeURIComponent(rawId)}`, {
+            headers: { "Authorization": `Key ${falKey}` },
+          });
+          const result = await resultResponse.json().catch(() => ({}));
+          if (!resultResponse.ok || typeof result?.video?.url !== "string") throw new Error("fal.ai video result is not available yet.");
+          await admin.from("ai_video_jobs").update({ status: "COMPLETED" }).eq("request_id", requestId).eq("user_id", userId);
+          return json({ status: "COMPLETED", videoUrl: result.video.url, contentType: result.video.content_type ?? "video/mp4" });
+        }
+        if (falStatus === "FAILED" || falStatus === "CANCELLED") {
+          const { error: refundError } = await admin.rpc("refund_ai_video_job", { p_request_id: requestId, p_user_id: userId });
+          if (refundError) throw new Error("Video failed, but wallet refund could not be completed. Contact support.");
+          return json({ status: "FAILED", error: "वीडियो नहीं बन पाया। आपके वॉलेट में पैसे वापस कर दिए गए हैं।" });
+        }
+        const normalized = falStatus === "IN_QUEUE" ? "IN_QUEUE" : "IN_PROGRESS";
+        await admin.from("ai_video_jobs").update({ status: normalized }).eq("request_id", requestId).eq("user_id", userId);
+        return json({ status: normalized });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Could not check fal.ai video status.";
+        return json({ error: message }, Number((error as any)?.status) || 502);
+      }
+    }
     if (!requestId.startsWith("mh_") || requestId.length < 8) return json({ error: "Invalid video request reference." }, 400);
     const { data: job, error: jobError } = await admin.from("ai_video_jobs")
       .select("request_id,user_id,status,refunded_at,wallet_charge_id,model_id")
@@ -220,14 +267,16 @@ Deno.serve(async (req: Request) => {
   }
 
   const modelId = typeof body.modelId === "string" ? body.modelId : "";
+  const provider = typeof body.provider === "string" ? body.provider : "magic_hour";
   const duration = Number(body.durationSeconds);
   const resolution = typeof body.resolution === "string" ? body.resolution : "720p";
   const audio = body.audio === true;
   if (!modelId || !validDuration(duration)) return json({ error: "Choose a valid model and video duration." }, 400);
+  if (!["magic_hour", "fal.ai"].includes(provider)) return json({ error: "Unsupported video provider." }, 400);
 
   const { data: model, error: modelError } = await admin.from("ai_video_model_catalog")
-    .select("provider,model_id,display_name,supported_durations,supported_resolutions,supported_aspect_ratios,supports_audio,is_customer_enabled")
-    .eq("provider", "magic_hour")
+    .select("provider,model_id,display_name,supported_durations,supported_resolutions,supported_aspect_ratios,supports_audio,is_customer_enabled,starting_api_price_usd_per_second")
+    .eq("provider", provider)
     .eq("model_id", modelId)
     .maybeSingle();
   if (modelError || !model || !model.is_customer_enabled) return json({ error: "This video model is not currently available." }, 404);
@@ -241,16 +290,19 @@ Deno.serve(async (req: Request) => {
 
   if (action === "quote") {
     try {
-      const q = await getQuote(modelId, duration, resolution, audio);
+      const q = provider === "magic_hour"
+        ? await getQuote(modelId, duration, resolution, audio)
+        : getFalQuote(model, duration);
       return json({
         ok: true,
+        provider,
         modelId,
         durationSeconds: duration,
-        resolution,
+        resolution: model.supported_resolutions?.length ? resolution : null,
         audio,
         customerPriceInr: q.finalInr,
         customerPriceDisplay: `₹${q.finalInr.toFixed(2)}`,
-        // Provider credit count and API cost are deliberately not returned to customers.
+        // Provider API cost and margin are deliberately not returned to customers.
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not estimate video price.";
@@ -259,7 +311,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (action === "generate") {
-    if (Deno.env.get("MAGIC_HOUR_COMMERCIAL_READY") !== "true") {
+    if (provider === "magic_hour" && Deno.env.get("MAGIC_HOUR_COMMERCIAL_READY") !== "true") {
       return json({
         error: "Magic Hour public/commercial generation is not enabled yet. Confirm a paid plan or credit pack with commercial-use rights, then set MAGIC_HOUR_COMMERCIAL_READY=true in Supabase Secrets.",
       }, 403);
@@ -271,12 +323,75 @@ Deno.serve(async (req: Request) => {
       return json({ error: "This aspect ratio is not supported by the selected model." }, 400);
     }
 
-    let quote: Awaited<ReturnType<typeof getQuote>>;
+    let quote: { finalInr: number; amountPaise: number; credits?: number };
     try {
-      quote = await getQuote(modelId, duration, resolution, audio);
+      quote = provider === "magic_hour"
+        ? await getQuote(modelId, duration, resolution, audio)
+        : getFalQuote(model, duration);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not estimate video price.";
       return json({ error: message }, Number((error as any)?.status) || 502);
+    }
+
+    if (provider === "fal.ai") {
+      const falKey = Deno.env.get("FAL_KEY");
+      if (!falKey) return json({ error: "FAL_KEY is not configured in Supabase Secrets." }, 503);
+      const { data: charge, error: chargeError } = await admin.rpc("consume_bharat_saathi_wallet_custom_video", {
+        p_user_id: authData.user.id,
+        p_duration_seconds: duration,
+        p_amount_paise: quote.amountPaise,
+        p_model_id: modelId,
+      });
+      if (chargeError) return json({ error: "Wallet service is temporarily unavailable. No video was started." }, 503);
+      if (!charge?.allowed) return json({
+        error: "आपके वॉलेट में इस वीडियो के लिए पर्याप्त बैलेंस नहीं है।",
+        requiredAmountInr: (quote.amountPaise / 100).toFixed(2),
+        walletBalanceInr: (Number(charge?.walletBalancePaise ?? 0) / 100).toFixed(2),
+      }, 402);
+      try {
+        const input = {
+          prompt,
+          duration: String(duration),
+          enable_safety_checker: true,
+          negative_prompt: "blur, distort, flicker, low quality, watermark, unreadable text",
+          aspect_ratio: aspectRatio,
+        };
+        const submit = await fetch(`https://queue.fal.run/${modelId}`, {
+          method: "POST",
+          headers: { "Authorization": `Key ${falKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+        });
+        const queued = await submit.json().catch(() => ({}));
+        if (!submit.ok || typeof queued?.request_id !== "string") {
+          throw new Error(typeof queued?.detail === "string" ? queued.detail : `fal.ai video queue failed (HTTP ${submit.status}).`);
+        }
+        const requestId = `fal_${queued.request_id}`;
+        const { error: jobError } = await admin.from("ai_video_jobs").insert({
+          request_id: requestId,
+          user_id: authData.user.id,
+          credit_source: "wallet",
+          status: "IN_QUEUE",
+          wallet_charge_id: charge.chargeId,
+          duration_seconds: duration,
+          provider: "fal.ai",
+          model_id: modelId,
+          customer_price_paise: quote.amountPaise,
+        });
+        if (jobError) {
+          try { await fetch(`https://queue.fal.run/${modelId}/requests/${encodeURIComponent(queued.request_id)}/cancel`, { method: "PUT", headers: { "Authorization": `Key ${falKey}` } }); } catch (_) {}
+          await admin.rpc("refund_bharat_saathi_wallet_credit", { p_charge_id: charge.chargeId });
+          return json({ error: "Video job could not be saved. The request was canceled and wallet refund requested.", refund: true }, 500);
+        }
+        return json({
+          ok: true, requestId, provider: "fal.ai", modelId, status: "IN_QUEUE",
+          durationSeconds: duration, customerPriceInr: quote.finalInr,
+          walletBalanceInr: (Number(charge.walletBalancePaise ?? 0) / 100).toFixed(2),
+        }, 202);
+      } catch (error) {
+        await admin.rpc("refund_bharat_saathi_wallet_credit", { p_charge_id: charge.chargeId });
+        const message = error instanceof Error ? error.message : "fal.ai could not start the video.";
+        return json({ error: `Video could not be started: ${message}. Wallet refund has been requested.`, refund: true }, Number((error as any)?.status) || 502);
+      }
     }
 
     const { data: charge, error: chargeError } = await admin.rpc("consume_bharat_saathi_wallet_custom_video", {
