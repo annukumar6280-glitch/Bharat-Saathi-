@@ -34,7 +34,12 @@ alter table public.ai_video_jobs
   add column if not exists model_id text,
   add column if not exists customer_price_paise bigint,
   add column if not exists provider_credits_estimated integer,
-  add column if not exists provider_credits_actual integer;
+  add column if not exists provider_credits_actual integer,
+  add column if not exists storage_path text;
+
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('ai-generated-videos','ai-generated-videos',false,104857600,array['video/mp4'])
+on conflict (id) do update set public=false, file_size_limit=104857600, allowed_mime_types=array['video/mp4'];
 
 alter table public.ai_video_jobs drop constraint if exists ai_video_jobs_duration_seconds_check;
 alter table public.ai_video_jobs add constraint ai_video_jobs_duration_seconds_check
@@ -115,6 +120,7 @@ grant execute on function public.consume_bharat_saathi_wallet_custom_video(uuid,
 insert into public.ai_video_model_catalog
 (provider,model_id,display_name,description,supported_durations,supported_resolutions,supported_aspect_ratios,supports_audio,audio_pricing_note,starting_api_price_usd_per_second,pricing_note,source_url,is_customer_enabled,generation_modes,commercial_use_note)
 values
+('gemini','gemini-omni-1.2-flash','Gemini Omni 1.2 Flash','Generate and refine short videos with natural dialogue, synced lip movement, strong reference following and consistent product or character details.',array( select generate_series(3,15) ),array['720p'],array['9:16','16:9'],false,'Native audio is included automatically; the Gemini API does not expose an audio-off toggle for this model.',0.070000,'Google lists approximately $0.07 per second at 720p; final customer price adds INR conversion and ₹2 per second.','https://ai.google.dev/gemini-api/docs/pricing',true,array['text_to_video'],'Gemini Omni video generation requires the paid Gemini API tier; free tier is not available.'),
 ('fal.ai','fal-ai/kling-video/v2.5-turbo/pro/text-to-video','Kling 2.5 Turbo Pro','Cinematic text-to-video with fluid motion and precise prompt following; good for dynamic scenes and product-style clips.',array[5,10],array[]::text[],array['9:16','16:9'],false,'This endpoint does not expose native audio generation.',0.070000,'Published fal.ai rate: $0.35 for 5 seconds, then $0.07 for each additional second.','https://fal.ai/models/fal-ai/kling-video/v2.5-turbo/pro/text-to-video',true,array['text_to_video'],'Use the connected fal.ai account and its applicable commercial terms.'),
 ('magic_hour','kling-2.6','Kling 2.6','Motion-heavy clips with strong action and camera control; useful for animating source images and dynamic scenes.',array[5,10],array['720p','1080p'],array['9:16','16:9','1:1'],false,'No native audio generation in the current Magic Hour workflow.',0.034000,'Starting API price; final credits depend on settings.','https://magichour.ai/models/kling-2-6',true,array['text_to_video'],'Commercial generation requires an eligible paid Magic Hour plan or credit pack.'),
 ('magic_hour','kling-3.0','Kling 3.0','Cinematic storytelling with strong motion and multi-shot scene control.',array( select generate_series(3,15) ),array['720p','1080p','4k'],array['9:16','16:9','1:1'],true,'Native audio is optional and adds credits.',0.045000,'Starting API price; final credits depend on settings.','https://magichour.ai/api',true,array['text_to_video'],'Commercial generation requires an eligible paid Magic Hour plan or credit pack.'),
