@@ -48,6 +48,36 @@ async function mhFetch(path: string, method = "GET", body?: unknown) {
   }
   return payload;
 }
+function accountUsdPerCredit(account: any): number {
+  const override = Deno.env.get("MAGIC_HOUR_USD_PER_CREDIT");
+  if (override) {
+    const value = Number(override);
+    if (Number.isFinite(value) && value > 0) return value;
+  }
+  const subscription = account?.subscription;
+  if (subscription && subscription.status === "active") {
+    const tier = String(account?.tier ?? "").toLowerCase();
+    const monthlyCredits: Record<string, number> = {
+      creator: 15000,
+      pro: 25000,
+      business: 70000,
+    };
+    const allocation = monthlyCredits[tier];
+    const amount = Number(subscription?.price?.amount);
+    const currency = String(subscription?.price?.currency ?? "usd").toLowerCase();
+    const interval = String(subscription?.billing_interval ?? "month").toLowerCase();
+    if (allocation && Number.isFinite(amount) && amount > 0 && currency === "usd") {
+      let netAmount = amount / 100;
+      const discount = subscription?.discount;
+      if (discount?.amount_off != null && Number.isFinite(Number(discount.amount_off))) netAmount -= Number(discount.amount_off) / 100;
+      else if (discount?.percent_off != null && Number.isFinite(Number(discount.percent_off))) netAmount *= 1 - Number(discount.percent_off) / 100;
+      const credits = interval === "year" ? allocation * 12 : allocation;
+      if (netAmount > 0 && credits > 0) return netAmount / credits;
+    }
+  }
+  return DEFAULT_USD_PER_CREDIT;
+}
+
 async function getQuote(modelId: string, duration: number, resolution: string, audio: boolean) {
   const params = new URLSearchParams({
     tool: "text-to-video",
@@ -56,12 +86,15 @@ async function getQuote(modelId: string, duration: number, resolution: string, a
     resolution,
     audio: String(audio),
   });
-  const result = await mhFetch(`/v1/estimate/video?${params.toString()}`);
+  const [result, account] = await Promise.all([
+    mhFetch(`/v1/estimate/video?${params.toString()}`),
+    mhFetch("/v1/account"),
+  ]);
   const credits = Number(result?.estimated_credits ?? result?.estimatedCredits);
   if (!Number.isFinite(credits) || credits < 0) {
     throw new Error("Magic Hour did not return a valid credit estimate.");
   }
-  const usdPerCredit = numEnv("MAGIC_HOUR_USD_PER_CREDIT", DEFAULT_USD_PER_CREDIT);
+  const usdPerCredit = accountUsdPerCredit(account);
   const usdInr = numEnv("USD_INR_RATE", DEFAULT_USD_INR);
   const margin = duration * 2;
   const providerCostInr = credits * usdPerCredit * usdInr;
