@@ -171,10 +171,8 @@ class _PosterToolState extends State<_PosterTool>{
    final response=await Supabase.instance.client.functions.invoke('video-model-catalog',body:{
     'action':'quote','provider':selectedVideoModel?['provider'],'modelId':selectedModelId,'durationSeconds':videoDuration,
     'resolution':selectedResolution??'720p','audio':includeAudio,
-    'referenceImageBase64':videoReferenceImage==null?null:base64Encode(videoReferenceImage!),
-    'referenceImageMimeType':videoReferenceImageMime,
-    'referenceVideoBase64':videoReferenceVideo==null?null:base64Encode(videoReferenceVideo!),
-    'referenceVideoMimeType':videoReferenceVideoMime,
+    'hasImageReference':videoReferenceImage!=null,
+    'hasVideoReference':videoReferenceVideo!=null,
    });
    final data=response.data;
    if(data is! Map||data['customerPriceInr']==null)throw Exception(data is Map?data['error']??'इस विकल्प की कीमत नहीं मिली।':'कीमत का response सही नहीं है।');
@@ -190,7 +188,7 @@ class _PosterToolState extends State<_PosterTool>{
    if(file==null||!mounted)return;
    final bytes=await file.readAsBytes();
    if(bytes.length>12*1024*1024)throw Exception('फोटो 12 MB से छोटी चुनें।');
-   setState(()=>{videoReferenceImage=bytes,videoReferenceImageMime=file.mimeType??'image/jpeg',error=null});
+   setState((){videoReferenceImage=bytes;videoReferenceImageMime=file.mimeType??'image/jpeg';error=null;});
    await _quoteVideo();
   }catch(e){if(mounted)setState(()=>error='रेफरेंस फोटो नहीं चुनी जा सकी: $e');}
  }
@@ -200,7 +198,7 @@ class _PosterToolState extends State<_PosterTool>{
    if(file==null||!mounted)return;
    final bytes=await file.readAsBytes();
    if(bytes.length>20*1024*1024)throw Exception('रेफरेंस वीडियो 20 MB से छोटी चुनें।');
-   setState(()=>{videoReferenceVideo=bytes,videoReferenceVideoMime=file.mimeType??'video/mp4',videoReferenceVideoName=file.name,error=null});
+   setState((){videoReferenceVideo=bytes;videoReferenceVideoMime=file.mimeType??'video/mp4';videoReferenceVideoName=file.name;error=null;});
    await _quoteVideo();
   }catch(e){if(mounted)setState(()=>error='रेफरेंस वीडियो नहीं चुनी जा सकी: $e');}
  }
