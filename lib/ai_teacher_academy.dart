@@ -1343,3 +1343,4 @@ class AnimatedTeacherAvatar extends StatelessWidget {
     );
   }
 }
+
