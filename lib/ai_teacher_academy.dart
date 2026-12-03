@@ -10,7 +10,6 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:model_viewer_plus/model_viewer_plus.dart';
 
 class AiTeacherAcademyPage extends StatefulWidget {
   final bool supabaseAvailable;
@@ -1296,43 +1295,50 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
 class AnimatedTeacherAvatar extends StatelessWidget {
   final bool speaking;
   final bool listening;
-  const AnimatedTeacherAvatar({
-    super.key,
-    required this.speaking,
-    required this.listening,
-  });
-
-  // A rigged GLB character with built-in full-body animation clips.
-  // The animation switches with the live teacher state.
-  static const String _modelUrl =
-      'https://files.innerscene.com/library/idle-standing-maya-3d-person-animated-22b686d6/c3dbeb4f797ae0f00fce/idle-standing-maya-3d-person-animated.glb';
+  const AnimatedTeacherAvatar({super.key, required this.speaking, required this.listening});
 
   @override
   Widget build(BuildContext context) {
+    final statusColor = speaking ? const Color(0xFF16A34A) : listening ? const Color(0xFF2563EB) : const Color(0xFF64748B);
     return SizedBox(
       height: 280,
       width: 230,
-      child: ModelViewer(
-        src: _modelUrl,
-        alt: 'Animated 3D AI teacher character',
-        backgroundColor: const Color(0x00000000),
-        autoPlay: true,
-        animationCrossfadeDuration: 350,
-        cameraControls: true,
-        disableZoom: true,
-        disablePan: true,
-        disableTap: true,
-        autoRotate: false,
-        cameraOrbit: '0deg 75deg 2.5m',
-        cameraTarget: '0m 0.9m 0m',
-        fieldOfView: '35deg',
-        environmentImage: 'neutral',
-        exposure: 1.05,
-        shadowIntensity: 0.8,
-        shadowSoftness: 0.9,
-        loading: Loading.eager,
-        reveal: Reveal.auto,
-        debugLogging: false,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Image.asset(
+              'assets/images/ai_teacher_portrait.jpg',
+              width: 230,
+              height: 280,
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+              errorBuilder: (context, error, stackTrace) => Container(
+                width: 230, height: 280, color: const Color(0xFFE8EEFF),
+                alignment: Alignment.center,
+                child: const Icon(Icons.school_rounded, size: 76, color: Color(0xFF304A8A)),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: 9,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.94),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: statusColor, width: 1.4),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 8, height: 8, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)),
+                const SizedBox(width: 6),
+                Text(speaking ? 'समझा रही हूँ…' : listening ? 'सुन रही हूँ…' : 'आपकी AI टीचर',
+                  style: TextStyle(color: statusColor, fontWeight: FontWeight.w800, fontSize: 12)),
+              ]),
+            ),
+          ),
+        ],
       ),
     );
   }
