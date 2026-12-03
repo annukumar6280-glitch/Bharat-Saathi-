@@ -35,8 +35,22 @@ class UtilityModulePage extends StatelessWidget {
 
 class _QrTool extends StatefulWidget{const _QrTool();@override State<_QrTool> createState()=>_QrToolState();}
 class _QrToolState extends State<_QrTool>{
- final input=TextEditingController();final qrKey=GlobalKey();String mode='text';String? scanned;
- @override void dispose(){input.dispose();super.dispose();}
+ final input=TextEditingController();
+ final payee=TextEditingController();
+ final amount=TextEditingController();
+ final qrKey=GlobalKey();
+ String mode='text';String? scanned;bool generated=false;
+ @override void dispose(){input.dispose();payee.dispose();amount.dispose();super.dispose();}
+ String? get _upiPayload{
+  final id=input.text.trim();
+  final name=payee.text.trim();
+  if(id.isEmpty||!id.contains('@'))return null;
+  final value=double.tryParse(amount.text.trim());
+  if(amount.text.trim().isNotEmpty&&(value==null||value<=0))return null;
+  final params=<String,String>{'pa':id,'pn':name.isEmpty?'UPI Payment':name,'cu':'INR'};
+  if(value!=null)params['am']=value.toStringAsFixed(2);
+  return 'upi://pay?${params.entries.map((e)=>'${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}').join('&')}';
+ }
  Future<void> _shareQr()async{
   ui.Image? image;
   try{
@@ -45,22 +59,33 @@ class _QrToolState extends State<_QrTool>{
    image=await boundary.toImage(pixelRatio:3);
    final data=await image.toByteData(format:ui.ImageByteFormat.png);
    if(data==null)throw Exception('QR इमेज तैयार नहीं हुई।');
-   await Share.shareXFiles([XFile.fromData(data.buffer.asUint8List(),mimeType:'image/png',name:'bharat-saathi-qr.png')],text:'Bharat Saathi QR Code');
+   await Share.shareXFiles([XFile.fromData(data.buffer.asUint8List(),mimeType:'image/png',name:'upi-payment-qr.png')],text:'UPI Payment QR');
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{image?.dispose();}
  }
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
   Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF3D4CE0),Color(0xFF8B45D6),Color(0xFF10AFA2)]),borderRadius:BorderRadius.circular(22),boxShadow:const [BoxShadow(color:Color(0x333D4CE0),blurRadius:16,offset:Offset(0,7))]),child:const Row(children:[CircleAvatar(radius:25,backgroundColor:Color(0x33FFFFFF),child:Icon(Icons.qr_code_2_rounded,color:Colors.white,size:30)),SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('QR Code Studio',style:TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.w900)),SizedBox(height:4),Text('QR बनाएँ, शेयर करें और तुरंत स्कैन करें',style:TextStyle(color:Colors.white70,fontSize:12))]))])),
   const SizedBox(height:16),
-  SegmentedButton<String>(segments:const [ButtonSegment(value:'text',label:Text('Text / Link')),ButtonSegment(value:'upi',label:Text('UPI QR'))],selected:{mode},onSelectionChanged:(s)=>setState(()=>mode=s.first)),
+  SegmentedButton<String>(segments:const [ButtonSegment(value:'text',label:Text('Text / Link')),ButtonSegment(value:'upi',label:Text('UPI QR'))],selected:{mode},onSelectionChanged:(s)=>setState(()=>{mode=s.first,generated=false})),
   const SizedBox(height:14),
-  TextField(controller:input,onChanged:(_)=>setState((){}),decoration:InputDecoration(labelText:mode=='upi'?'UPI ID (जैसे name@upi)':'Text या Website URL',hintText:mode=='upi'?'yourname@upi':'https://example.com')),
+  if(mode=='upi')...[
+   TextField(controller:input,onChanged:(_)=>setState(()=>generated=false),decoration:const InputDecoration(labelText:'जिस UPI ID पर पैसा लेना है',hintText:'mobilenumber@upi / name@bank')),
+   const SizedBox(height:10),
+   TextField(controller:payee,onChanged:(_)=>setState(()=>generated=false),decoration:const InputDecoration(labelText:'UPI खाते में दिखने वाला नाम',hintText:'जैसा UPI ऐप में दर्ज है')),
+   const SizedBox(height:10),
+   TextField(controller:amount,onChanged:(_)=>setState(()=>generated=false),keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'रकम (वैकल्पिक)',hintText:'जैसे 100')),
+   const Padding(padding:EdgeInsets.only(top:8),child:Text('नोट: मोबाइल नंबर तभी काम करेगा जब वह वास्तविक UPI ID हो। केवल नंबर से बैंक में दर्ज नाम अपने-आप नहीं मिल सकता। QR बनाने से पहले UPI ID को अपने UPI ऐप में जाँच लें।',style:TextStyle(fontSize:12,color:Colors.black54))),
+  ]else TextField(controller:input,onChanged:(_)=>setState(()=>generated=false),decoration:const InputDecoration(labelText:'Text या Website URL',hintText:'https://example.com')),
   const SizedBox(height:16),
-  if(input.text.trim().isNotEmpty)Center(child:RepaintBoundary(key:qrKey,child:Container(color:Colors.white,padding:const EdgeInsets.all(14),child:QrImageView(data:mode=='upi'?'upi://pay?pa=${input.text.trim()}&pn=Bharat%20Saathi':input.text.trim(),size:220)))),
-  FilledButton(onPressed:()=>setState((){}),child:const Text('QR कोड बनाएँ')),
+  FilledButton(onPressed:(){
+   if(mode=='upi'&&_upiPayload==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('सही UPI ID (जैसे name@upi) और वैध रकम दर्ज करें।')));return;}
+   if(input.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('पहले जानकारी दर्ज करें।')));return;}
+   setState(()=>generated=true);
+  },child:const Text('QR कोड बनाएँ')),
+  if(generated)Center(child:RepaintBoundary(key:qrKey,child:Container(color:Colors.white,padding:const EdgeInsets.all(14),child:QrImageView(data:mode=='upi'?_upiPayload!:input.text.trim(),size:240)))),
   OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>_QrScanner(onValue:(v){setState(()=>scanned=v);Navigator.pop(context);}))),icon:const Icon(Icons.qr_code_scanner),label:const Text('QR स्कैन करें')),
   if(scanned!=null)SelectableText('स्कैन परिणाम: $scanned'),
-  if(input.text.trim().isNotEmpty)FilledButton.icon(onPressed:_shareQr,icon:const Icon(Icons.download_rounded),label:const Text('QR इमेज डाउनलोड / शेयर करें')),
+  if(generated)FilledButton.icon(onPressed:_shareQr,icon:const Icon(Icons.download_rounded),label:const Text('QR इमेज डाउनलोड / शेयर करें')),
  ]);
 }
 class _QrScanner extends StatefulWidget {
