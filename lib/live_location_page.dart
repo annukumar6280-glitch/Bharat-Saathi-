@@ -523,9 +523,14 @@ class _LiveLocationPageState extends State<LiveLocationPage> with WidgetsBinding
                 keepBuffer: 4,
               ),
               MarkerLayer(markers: _markers()),
-              RichAttributionWidget(attributions: const [
-                TextSourceAttribution('Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'),
-              ]),
+              ExpandableAttributionLayer(
+                expandedBuilder: (context) => const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Text(
+                    'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+                  ),
+                ),
+              ),
             ]))),
         if (_tracker.lastError != null)
           Padding(
