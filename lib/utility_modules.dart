@@ -66,7 +66,7 @@ class _QrToolState extends State<_QrTool>{
  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
   Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF3D4CE0),Color(0xFF8B45D6),Color(0xFF10AFA2)]),borderRadius:BorderRadius.circular(22),boxShadow:const [BoxShadow(color:Color(0x333D4CE0),blurRadius:16,offset:Offset(0,7))]),child:const Row(children:[CircleAvatar(radius:25,backgroundColor:Color(0x33FFFFFF),child:Icon(Icons.qr_code_2_rounded,color:Colors.white,size:30)),SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('QR Code Studio',style:TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.w900)),SizedBox(height:4),Text('QR बनाएँ, शेयर करें और तुरंत स्कैन करें',style:TextStyle(color:Colors.white70,fontSize:12))]))])),
   const SizedBox(height:16),
-  SegmentedButton<String>(segments:const [ButtonSegment(value:'text',label:Text('Text / Link')),ButtonSegment(value:'upi',label:Text('UPI QR'))],selected:{mode},onSelectionChanged:(s)=>setState(()=>{mode=s.first,generated=false})),
+  SegmentedButton<String>(segments:const [ButtonSegment(value:'text',label:Text('Text / Link')),ButtonSegment(value:'upi',label:Text('UPI QR'))],selected:{mode},onSelectionChanged:(s){setState((){mode=s.first;generated=false;});}),
   const SizedBox(height:14),
   if(mode=='upi')...[
    TextField(controller:input,onChanged:(_)=>setState(()=>generated=false),decoration:const InputDecoration(labelText:'जिस UPI ID पर पैसा लेना है',hintText:'mobilenumber@upi / name@bank')),
