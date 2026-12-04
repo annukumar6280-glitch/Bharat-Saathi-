@@ -303,7 +303,7 @@ class _PosterToolState extends State<_PosterTool>{
  Future<void> _loadWalletBalance()async{
   try{final user=Supabase.instance.client.auth.currentUser;if(user==null)return;final row=await Supabase.instance.client.from('commerce_wallets').select('wallet_balance_paise').eq('user_id',user.id).maybeSingle();if(mounted)setState(()=>walletBalancePaise=(row?['wallet_balance_paise'] as num?)?.toInt()??0);}catch(_){}
  }
- @override void dispose(){shop.dispose();phone.dispose();brief.dispose();videoController?.dispose();super.dispose();}
+ @override void dispose(){brief.dispose();videoController?.dispose();super.dispose();}
  Future<void> _pickImage()async{
   try{
    final file=await picker.pickImage(source:ImageSource.gallery,imageQuality:88,maxWidth:1800,maxHeight:1800);
