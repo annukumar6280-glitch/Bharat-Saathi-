@@ -112,13 +112,13 @@ class _QrScannerState extends State<_QrScanner> {
 
 class _PosterTool extends StatefulWidget{const _PosterTool();@override State<_PosterTool> createState()=>_PosterToolState();}
 class _PosterToolState extends State<_PosterTool>{
- final shop=TextEditingController(),phone=TextEditingController(),brief=TextEditingController();
+ final brief=TextEditingController();
  final posterKey=GlobalKey();
  final picker=ImagePicker();
  Uint8List? referenceImage,generatedImage,generatedVideo,videoReferenceImage,videoReferenceVideo;
  String videoReferenceImageMime='image/jpeg',videoReferenceVideoMime='video/mp4',videoReferenceVideoName='';
  VideoPlayerController? videoController;
- String imageMime='image/jpeg',creativeMode='creative',generationType='image';
+ String imageMime='image/jpeg',generationType='image';
  int videoDuration=5, walletBalancePaise=0, _quoteSequence=0;
  String? selectedModelId, selectedResolution, selectedAspectRatio='9:16', quoteError, modelLoadError;
  double? quotedPriceInr;
@@ -335,15 +335,14 @@ class _PosterToolState extends State<_PosterTool>{
    videoController=null;
    final prompt=generationType=='video'
     ? 'Create a polished short vertical 9:16 silent video. Scene and motion brief: ${brief.text.trim()}. Use cinematic camera movement, coherent motion, professional lighting and a clean composition. If a reference image is supplied, use it as the visual starting reference. Do not add watermarks, fake text, prices or contact details.'
-    : creativeMode=='shop'
-     ? 'Create a premium, polished Indian business advertising design. Business/shop name: ${shop.text.trim()}. Contact number: ${phone.text.trim()}. Design brief: ${brief.text.trim()}. Make it suitable for a shop, service, product promotion or offer. Compose a visually striking vertical 4:5 poster. Render any short requested text legibly; do not invent phone numbers or prices.'
+    : 'Create an original high-quality creative image based on this brief: ${brief.text.trim()}. Follow the user prompt directly. The brief may request a shop or business advertisement, product promotion, offer, personal portrait, birthday or wedding design, festival greeting, social media creative, wallpaper, illustration or artwork. Include business name, contact details and prices only when the user explicitly provides them in the prompt. Never invent phone numbers or prices. Use a polished professional composition and vertical 4:5 format.' do not invent phone numbers or prices.'
      : 'Create an original high-quality creative image based on this brief: ${brief.text.trim()}. This is general-purpose creative work, not necessarily a shop advertisement. It may be a personal portrait concept, birthday or wedding design, festival greeting, social media creative, wallpaper, illustration, artwork or any other safe creative idea. Use a polished professional composition and vertical 4:5 format.';
    final response=await Supabase.instance.client.functions.invoke(
     'ai-creative-studio',
     body:{
      'generationType':generationType,
      'videoDuration':videoDuration,
-     'mode':creativeMode,
+     'mode':'creative',
      'prompt':prompt,
      'imageBase64':referenceImage==null?null:base64Encode(referenceImage!),
      'imageMimeType':referenceImage==null?null:imageMime,
@@ -502,14 +501,9 @@ class _PosterToolState extends State<_PosterTool>{
    ],
   ],
   const SizedBox(height:10),
-  SingleChildScrollView(scrollDirection:Axis.horizontal,child:SegmentedButton<String>(segments:const [ButtonSegment(value:'creative',label:Text('अपनी पसंद का')),ButtonSegment(value:'shop',label:Text('दुकान / बिजनेस'))],selected:{creativeMode},onSelectionChanged:(v)=>setState(()=>creativeMode=v.first))),
   const SizedBox(height:12),
-  if(creativeMode=='shop'&&generationType=='image')...[
-   const SizedBox(height:10),TextField(controller:shop,decoration:const InputDecoration(labelText:'दुकान / बिजनेस का नाम (वैकल्पिक)',prefixIcon:Icon(Icons.storefront))),
-   const SizedBox(height:10),TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'पोस्टर पर मोबाइल नंबर (वैकल्पिक)',prefixIcon:Icon(Icons.phone))),
-  ],
   const SizedBox(height:10),
-  TextField(controller:brief,maxLines:4,decoration:InputDecoration(labelText:generationType=='video'?'किस तरह का वीडियो चाहिए?':'किस तरह की फोटो / डिजाइन चाहिए?',hintText:creativeMode=='shop'?'जैसे दिवाली ऑफर, प्रोडक्ट विज्ञापन, दुकान का बैनर...':'जैसे जन्मदिन, शादी, त्योहार, फोटो एडिट, वॉलपेपर, सोशल मीडिया आर्ट...')),
+  TextField(controller:brief,maxLines:4,decoration:InputDecoration(labelText:generationType=='video'?'किस तरह का वीडियो चाहिए?':'किस तरह की फोटो / डिजाइन चाहिए?',hintText:'जैसे दुकान का विज्ञापन, प्रोडक्ट ऑफर, जन्मदिन, शादी, त्योहार, फोटो एडिट, वॉलपेपर या सोशल मीडिया डिजाइन...')),
   const SizedBox(height:10),
   if(generationType=='image')...[
    OutlinedButton.icon(onPressed:generating?null:_pickImage,icon:const Icon(Icons.add_photo_alternate_outlined),label:Text(referenceImage==null?'अपनी फोटो जोड़ें (वैकल्पिक)':'फोटो चुनी गई — बदलने के लिए टैप करें')),
