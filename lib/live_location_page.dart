@@ -605,8 +605,8 @@ class LiveLocationTracker {
     }
     final settings = AndroidSettings(
       accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 5,
-      intervalDuration: const Duration(seconds: 5),
+      distanceFilter: 0,
+      intervalDuration: const Duration(seconds: 3),
       foregroundNotificationConfig: const ForegroundNotificationConfig(
         notificationTitle: 'Bharat Saathi Live Location',
         notificationText: 'Location is shared with accepted Family & Friends.',
@@ -616,21 +616,21 @@ class LiveLocationTracker {
       ),
     );
     _subscription = Geolocator.getPositionStream(locationSettings: settings).listen((position) async {
-      for (final listener in List<void Function(Position?)>.from(_listeners)) {
-        listener(position);
-      }
-
-      // Reject inaccurate or stale fixes so poor GPS data is not shared as live.
+      // Validate the fix before displaying it or sharing it with friends.
       final age = DateTime.now().toUtc().difference(position.timestamp.toUtc());
       final validCoordinates = position.latitude.isFinite &&
           position.longitude.isFinite &&
           position.latitude >= -90 && position.latitude <= 90 &&
           position.longitude >= -180 && position.longitude <= 180;
       final accurateFix = position.accuracy.isFinite &&
-          position.accuracy > 0 && position.accuracy <= 50;
-      if (!validCoordinates || !accurateFix || age.isNegative || age > const Duration(minutes: 2)) {
-        _lastError = 'Waiting for an accurate GPS fix (accuracy must be 50 m or better).';
+          position.accuracy > 0 && position.accuracy <= 20;
+      if (!validCoordinates || !accurateFix || age.isNegative || age > const Duration(seconds: 30)) {
+        _lastError = 'Waiting for a fresh GPS fix with accuracy within 20 m.';
         return;
+      }
+
+      for (final listener in List<void Function(Position?)>.from(_listeners)) {
+        listener(position);
       }
 
       try {
