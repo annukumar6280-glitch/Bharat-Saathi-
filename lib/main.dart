@@ -17,6 +17,7 @@ import 'utility_modules.dart';
 import 'live_location_page.dart';
 import 'ai_teacher_academy.dart';
 import 'unity_ads_service.dart';
+export 'unity_ads_service.dart' show BannerAdSlot, bannerAdsEnabled;
 const supabaseUrl='https://nlfdqkkrwthobvwqfepl.supabase.co';
 const supabasePublishableKey='sb_publishable_m7oDiOBmOztXrL93smgRsQ_MQXfbqKk';
 const privacyPolicyUrl='https://annukumar6280-glitch.github.io/Bharat-Saathi-/privacy-policy.html';
