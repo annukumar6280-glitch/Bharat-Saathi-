@@ -1479,7 +1479,6 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
       if(intent.isNotEmpty)Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
        _upiAppButton('PhonePe',Icons.phone_android,intent,['phonepe','phone_pe']),
        _upiAppButton('Paytm',Icons.account_balance_wallet,intent,['paytm']),
-       _upiAppButton('Google Pay',Icons.account_balance,intent,['gpay','googlepay','google_pay']),
       ]),
       if(paymentUrl.isNotEmpty)TextButton.icon(
        onPressed:()=>launchUrl(Uri.parse(paymentUrl),mode:LaunchMode.externalApplication),
