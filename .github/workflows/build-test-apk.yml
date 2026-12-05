@@ -125,8 +125,12 @@ jobs:
           """
               start = content.find("<application")
               content = content[:start] + queries + content[start:]
+          for scheme in ["phonepe", "paytmmp", "upi"]:
+              intent = f'<intent><action android:name="android.intent.action.VIEW" /><data android:scheme="{scheme}" /></intent>'
+              if intent not in content:
+                  content = content.replace("</queries>", "        " + intent + "\\n    </queries>")
           manifest.write_text(content)
-          print("Configured microphone permission and speech/TTS service visibility")
+          print("Configured microphone, speech/TTS and UPI app visibility")
           PY
       - name: Set Android compile SDK 36, target API 36 and minimum API 24
         run: |
