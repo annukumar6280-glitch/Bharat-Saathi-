@@ -1375,7 +1375,22 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
  @override void dispose(){depositAmountController.dispose();super.dispose();}
  Future<void> _submitWalletTopup()async{
   final raw=depositAmountController.text.trim().replaceAll(',','');
-  if(!RegExp(r'^\\d+(?:\\.\\d{1,2})?
+  final parts=raw.split('.');
+  final whole=parts.isNotEmpty?parts[0]:'';
+  final fraction=parts.length>1?parts[1]:'';
+  final wholeDigits=whole.isNotEmpty&&whole.codeUnits.every((c)=>c>=48&&c<=57);
+  final fractionDigits=fraction.isEmpty||fraction.codeUnits.every((c)=>c>=48&&c<=57);
+  if(!wholeDigits||!fractionDigits||parts.length>2||fraction.length>2){
+   setState(()=>error='राशि सही दर्ज करें। उदाहरण: 1 या 125.50');return;
+  }
+  final rupees=int.tryParse(whole);
+  final paise=fraction.isEmpty?0:int.tryParse(fraction.padRight(2,'0'))??0;
+  if(rupees==null||rupees<1){setState(()=>error='न्यूनतम डिपॉजिट ₹1 है।');return;}
+  if(rupees>90071992547409){setState(()=>error='यह राशि पेमेंट सिस्टम की तकनीकी सीमा से अधिक है।');return;}
+  final amountPaise=rupees*100+paise;
+  if(amountPaise<100){setState(()=>error='न्यूनतम डिपॉजिट ₹1 है।');return;}
+  await _startWalletTopup(amountPaise);
+ }
  Future<void> _load()async{
   final client=Supabase.instance.client;final user=client.auth.currentUser;
   if(!widget.supabaseAvailable||user==null){if(mounted)setState(()=>loading=false);return;}
