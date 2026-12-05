@@ -40,7 +40,8 @@ class _UtilityModulePageState extends State<UtilityModulePage>{
         if(didPop||widget.kind!='calculator'||_leavingCalculator)return;
         _leavingCalculator=true;
         await UnityAdsService.showInterstitial();
-        if(mounted)Navigator.of(context).pop();
+        if(!context.mounted)return;
+        Navigator.of(context).pop();
       },
       child:Scaffold(appBar:AppBar(title:Text(widget.title)),body:Column(children:[const BannerAdSlot(),Expanded(child:page),const BannerAdSlot()])),
     );
