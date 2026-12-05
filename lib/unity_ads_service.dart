@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:unity_ads_plugin/unity_ads_plugin.dart';
 
 /// Unity Ads configuration for Bharat Saathi Android.
+bool bannerAdsEnabled = true;
+
 class UnityAdsService {
   UnityAdsService._();
 
@@ -126,7 +128,7 @@ class BannerAdSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!UnityAdsService.isSupported || !UnityAdsService._initialized) {
+    if (!bannerAdsEnabled || !UnityAdsService.isSupported || !UnityAdsService._initialized) {
       return const SizedBox.shrink();
     }
     return SizedBox(
