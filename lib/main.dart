@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:android_intent_plus/android_intent.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -1483,25 +1484,33 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
   String? target;
   for(final key in aliases){
    final value=intent[key]?.toString().trim()??'';
-   if(value.startsWith('upi://')||value.startsWith('intent://')||value.startsWith('https://')||value.startsWith('http://')){target=value;break;}
+   if(value.startsWith('upi://')||value.startsWith('https://')||value.startsWith('http://')){target=value;break;}
   }
-  if(target==null&&upiId.isNotEmpty){
-   final query=Uri(queryParameters:{
-    'pa':upiId,'pn':'Bharat Saathi','am':(amountPaise/100).toStringAsFixed(2),
-    'tr':orderId,'tn':'Bharat Saathi wallet recharge','cu':'INR'
-   }).query;
-   target='intent://pay?$query#Intent;scheme=upi;package=$packageName;end';
-  }
+  final upiUri=target!=null
+   ?Uri.parse(target)
+   :Uri(scheme:'upi',host:'pay',queryParameters:{
+     'pa':upiId,'pn':'Bharat Saathi','am':(amountPaise/100).toStringAsFixed(2),
+     'tr':orderId,'tn':'Bharat Saathi wallet recharge','cu':'INR'
+    });
   return OutlinedButton.icon(
-   onPressed:target==null?null:()async{
-    final uri=Uri.parse(target!);
-    final launched=await launchUrl(uri,mode:LaunchMode.externalApplication);
-    if(!launched&&upiId.isNotEmpty){
-     final fallback=Uri(scheme:'upi',host:'pay',queryParameters:{
-      'pa':upiId,'pn':'Bharat Saathi','am':(amountPaise/100).toStringAsFixed(2),
-      'tr':orderId,'tn':'Bharat Saathi wallet recharge','cu':'INR'
-     });
-     await launchUrl(fallback,mode:LaunchMode.externalApplication);
+   onPressed:()async{
+    try{
+     if(defaultTargetPlatform==TargetPlatform.android){
+      await AndroidIntent(
+       action:'action_view',
+       data:upiUri.toString(),
+       package:packageName,
+      ).launch();
+     }else{
+      final launched=await launchUrl(upiUri,mode:LaunchMode.externalApplication);
+      if(!launched)throw Exception('UPI ऐप नहीं खुला');
+     }
+    }catch(_){
+     try{
+      await launchUrl(upiUri,mode:LaunchMode.externalApplication);
+     }catch(__){
+      if(mounted)setState(()=>error='$label नहीं खुल पाया। ऐप इंस्टॉल है तो दोबारा कोशिश करें या अन्य UPI विकल्प चुनें।');
+     }
     }
    },
    icon:Icon(icon,size:18),label:Text(label),
