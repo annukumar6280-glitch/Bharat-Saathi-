@@ -128,7 +128,7 @@ jobs:
           for scheme in ["phonepe", "paytmmp", "upi"]:
               intent = f'<intent><action android:name="android.intent.action.VIEW" /><data android:scheme="{scheme}" /></intent>'
               if intent not in content:
-                  content = content.replace("</queries>", "        " + intent + "\\n    </queries>")
+                  content = content.replace("</queries>", "        " + intent + "\n    </queries>")
           manifest.write_text(content)
           print("Configured microphone, speech/TTS and UPI app visibility")
           PY
