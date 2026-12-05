@@ -1394,6 +1394,82 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
    });
   }catch(e){if(mounted)setState((){loading=false;error=e.toString();});}
  }
+
+ Future<void> _startWalletTopup(int amountPaise)async{
+  if(!widget.supabaseAvailable||Supabase.instance.client.auth.currentUser==null){
+   setState(()=>error='पेमेंट करने के लिए पहले लॉगिन करें।');return;
+  }
+  setState(()=>working=true);
+  try{
+   final response=await Supabase.instance.client.functions.invoke(
+    'gram-wallet-payments',
+    body:{'action':'create','amountPaise':amountPaise},
+   );
+   if(response.status<200||response.status>=300)throw Exception('पेमेंट ऑर्डर नहीं बन पाया ('+response.status.toString()+')');
+   final raw=response.data;
+   if(raw is! Map)throw Exception('पेमेंट सर्वर से गलत जवाब मिला।');
+   final data=Map<String,dynamic>.from(raw);
+   if(data['success']!=true)throw Exception(data['error']?.toString()??'पेमेंट ऑर्डर नहीं बन पाया।');
+   final orderId=data['orderId']?.toString()??'';
+   final paymentUrl=data['paymentUrl']?.toString()??'';
+   final qrUrl=data['qrUrl']?.toString()??'';
+   if(orderId.isEmpty||(paymentUrl.isEmpty&&qrUrl.isEmpty))throw Exception('पेमेंट लिंक या QR उपलब्ध नहीं है।');
+   if(!mounted)return;
+   await showDialog<void>(
+    context:context,
+    barrierDismissible:false,
+    builder:(dialogContext)=>AlertDialog(
+     title:const Text('UPI पेमेंट करें'),
+     content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      Text('रिचार्ज राशि: ₹'+(amountPaise/100).toStringAsFixed(2),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:18)),
+      const SizedBox(height:12),
+      if(qrUrl.isNotEmpty)Image.network(qrUrl,height:210,width:210,fit:BoxFit.contain,
+       errorBuilder:(_,__,___)=>const Text('QR इमेज लोड नहीं हुई। नीचे UPI पेमेंट लिंक खोलें।')),
+      Text('ऑर्डर: '+orderId,style:const TextStyle(fontSize:11)),
+      const SizedBox(height:8),
+      const Text('पेमेंट पूरा करने के बाद “पेमेंट जाँचें” दबाएँ। पैसा तभी वॉलेट में जुड़ेगा जब गेटवे भुगतान की पुष्टि करेगा।',style:TextStyle(fontSize:12)),
+     ])),
+     actions:[
+      if(paymentUrl.isNotEmpty)TextButton(
+       onPressed:()=>launchUrl(Uri.parse(paymentUrl),mode:LaunchMode.externalApplication),
+       child:const Text('UPI पेमेंट खोलें'),
+      ),
+      FilledButton(
+       onPressed:()=>_verifyWalletTopup(orderId,dialogContext),
+       child:const Text('पेमेंट जाँचें'),
+      ),
+      TextButton(onPressed:()=>Navigator.of(dialogContext).pop(),child:const Text('बंद करें')),
+     ],
+    ),
+   );
+  }catch(e){
+   if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));
+  }finally{if(mounted)setState(()=>working=false);}
+ }
+ Future<void> _verifyWalletTopup(String orderId,BuildContext dialogContext)async{
+  try{
+   final response=await Supabase.instance.client.functions.invoke(
+    'gram-wallet-payments',
+    body:{'action':'verify','orderId':orderId},
+   );
+   final raw=response.data;
+   if(response.status<200||response.status>=300||raw is! Map){
+    throw Exception('पेमेंट की पुष्टि नहीं हो सकी। थोड़ी देर बाद फिर जाँचें।');
+   }
+   final data=Map<String,dynamic>.from(raw);
+   final status=data['status']?.toString().toUpperCase()??'';
+   if(data['success']==true&&status=='PAID'){
+    if(dialogContext.mounted)Navigator.of(dialogContext).pop();
+    await _load();
+    if(mounted)setState(()=>message='पेमेंट सफलतापूर्वक वेरिफाई हुआ और वॉलेट अपडेट हो गया।');
+   }else{
+    if(mounted)setState(()=>message=data['message']?.toString()??'अभी पेमेंट कन्फर्म नहीं हुआ है।');
+   }
+  }catch(e){
+   if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));
+  }
+ }
+
  Future<void> _buyPlan(String plan)async{
   setState(()=>working=true);
   try{
@@ -1416,7 +1492,17 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
     const SizedBox(height:7),const Text('AI फोटो, AI वीडियो और AI Teacher सब्सक्रिप्शन के लिए बैलेंस।',style:TextStyle(color:Colors.white70,fontSize:12))
    ])),
    const SizedBox(height:12),
-   Card(color:surfaceColor,child:const ListTile(leading:Icon(Icons.add_card),title:Text('वॉलेट में पैसे जोड़ें'),subtitle:Text('पेमेंट गेटवे अभी कनेक्ट नहीं है। सुरक्षित पेमेंट वेरिफिकेशन जुड़ने के बाद टॉप-अप चालू होगा।'))),
+   Card(color:surfaceColor,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('वॉलेट में पैसे जोड़ें',style:TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
+    const SizedBox(height:5),
+    const Text('UPI से सुरक्षित रिचार्ज • न्यूनतम ₹50',style:TextStyle(fontSize:12)),
+    const SizedBox(height:10),
+    Wrap(spacing:8,runSpacing:8,children:[
+     for(final amount in const [5000,10000,20000,50000])
+      FilledButton(onPressed:working?null:()=>_startWalletTopup(amount),child:Text('₹'+(amount~/100).toString()+' जोड़ें')),
+    ]),
+    if(working)const Padding(padding:EdgeInsets.only(top:10),child:LinearProgressIndicator()),
+   ]))),
    const SizedBox(height:10),
    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('AI Teacher Monthly Plans',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
