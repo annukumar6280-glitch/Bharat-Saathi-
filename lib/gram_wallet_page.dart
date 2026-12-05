@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -88,7 +88,7 @@ class _GramWalletPageState extends State<GramWalletPage> {
   Future<void> _createPayment() async {
     if (_creating || _payment != null) return;
     final amount = double.tryParse(_amountController.text.trim());
-    if (amount == null || !amount.isFinite || amount < 50 || amount > 100000 ||
+    if (amount == null || !amount.isFinite || amount < 50 ||
         (amount * 100 - (amount * 100).round()).abs() > 0.0001) {
       _showMessage(
         _en ? 'Enter an amount of at least ₹50.' : 'कम से कम ₹50 की सही राशि दर्ज करें।',
