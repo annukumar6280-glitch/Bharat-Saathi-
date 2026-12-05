@@ -1497,9 +1497,9 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
       const SizedBox(height:10),
       if(upiId.isNotEmpty||intent.isNotEmpty)const Align(alignment:Alignment.centerLeft,child:Text('अपना पेमेंट ऐप चुनें',style:TextStyle(fontWeight:FontWeight.w800))),
       if(upiId.isNotEmpty||intent.isNotEmpty)const SizedBox(height:8),
-      if(upiId.isNotEmpty)Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
-       _upiAppButton('PhonePe',Icons.phone_android,upiId,amountPaise,orderId,'phonepe','pay'),
-       _upiAppButton('Paytm',Icons.account_balance_wallet,upiId,amountPaise,orderId,'paytmmp','pay'),
+      if(intent.isNotEmpty)Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
+       _upiAppButton('PhonePe',Icons.phone_android,intent,['phonepe','phone_pe']),
+       _upiAppButton('Paytm',Icons.account_balance_wallet,intent,['paytm']),
       ]),
       const SizedBox(height:8),
       Text('ऑर्डर: '+orderId,style:const TextStyle(fontSize:11)),
@@ -1517,20 +1517,20 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
    if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));
   }finally{if(mounted)setState(()=>working=false);}
  }
- Widget _upiAppButton(String label,IconData icon,String upiId,int amountPaise,String orderId,String scheme,String host){
-  final account=upiId.trim();
-  if(account.isEmpty||!account.contains('@'))return const SizedBox.shrink();
-  final target=Uri(scheme:scheme,host:host,queryParameters:{
-   'pa':account,'pn':'Bharat Saathi','tr':orderId,
-   'tn':'Wallet top-up','am':(amountPaise/100).toStringAsFixed(2),'cu':'INR',
-  });
+ Widget _upiAppButton(String label,IconData icon,Map<String,dynamic> intent,List<String> aliases){
+  String? target;
+  for(final key in aliases){
+   final value=intent[key]?.toString().trim()??'';
+   if(value.startsWith('https://')){target=value;break;}
+  }
+  if(target==null)return const SizedBox.shrink();
   return OutlinedButton.icon(
    onPressed:()async{
     try{
-     final launched=await launchUrl(target,mode:LaunchMode.externalApplication);
-     if(!launched)throw Exception('App not installed or UPI link unavailable');
+     final launched=await launchUrl(Uri.parse(target!),mode:LaunchMode.externalApplication);
+     if(!launched)throw Exception('Gateway payment intent could not be opened');
     }catch(_){
-     if(mounted)setState(()=>error='$label ऐप नहीं खुल पाया। QR स्कैन करके भुगतान करें।');
+     if(mounted)setState(()=>error='$label पेमेंट लिंक नहीं खुल पाया। QR स्कैन करके भुगतान करें।');
     }
    },
    icon:Icon(icon,size:18),label:Text(label),
