@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -592,6 +593,14 @@ class LiveLocationTracker {
   Future<void> resumeIfEnabled(SupabaseClient client) async {
     final user = client.auth.currentUser;
     if (user == null || _subscription != null) return;
+    final prefs = await SharedPreferences.getInstance();
+    const initializedKey = 'bharat_saathi_live_location_initialized_v1';
+    if (!(prefs.getBool(initializedKey) ?? false)) {
+      await client.rpc('set_location_sharing', params: {'p_enabled': false});
+      await stop();
+      await prefs.setBool(initializedKey, true);
+      return;
+    }
     final row = await client.from('location_shares')
         .select('enabled').eq('user_id', user.id).maybeSingle();
     if (row?['enabled'] == true) await start(client);
