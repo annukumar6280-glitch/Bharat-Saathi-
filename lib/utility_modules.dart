@@ -19,18 +19,31 @@ import 'unity_ads_service.dart';
 
 const _ink=Color(0xFF25205C);
 
-class UtilityModulePage extends StatelessWidget {
+class UtilityModulePage extends StatefulWidget {
   final String kind,title;
   const UtilityModulePage({super.key,required this.kind,required this.title});
+  @override State<UtilityModulePage> createState()=>_UtilityModulePageState();
+}
+class _UtilityModulePageState extends State<UtilityModulePage>{
+  bool _leavingCalculator=false;
   @override Widget build(BuildContext context){
-    final Widget page=switch(kind){
+    final Widget page=switch(widget.kind){
       'qr'=>const _QrTool(),
       'poster'=>const _PosterTool(),
       'reminders'=>const _ReminderTool(),
       'calculator'=>const _BusinessCalculator(),
       _=>const _QrTool(),
     };
-    return WillPopScope(onWillPop:()async{if(kind=='calculator')await UnityAdsService.showInterstitial();return true;},child:Scaffold(appBar:AppBar(title:Text(title)),body:Column(children:[const BannerAdSlot(),Expanded(child:page),const BannerAdSlot()])));
+    return PopScope(
+      canPop:widget.kind!='calculator'||_leavingCalculator,
+      onPopInvokedWithResult:(didPop,result)async{
+        if(didPop||widget.kind!='calculator'||_leavingCalculator)return;
+        _leavingCalculator=true;
+        await UnityAdsService.showInterstitial();
+        if(mounted)Navigator.of(context).pop();
+      },
+      child:Scaffold(appBar:AppBar(title:Text(widget.title)),body:Column(children:[const BannerAdSlot(),Expanded(child:page),const BannerAdSlot()])),
+    );
   }
 }
 
