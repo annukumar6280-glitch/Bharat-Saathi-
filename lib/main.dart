@@ -1495,12 +1495,13 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
        errorBuilder:(_,__,___)=>const Text('QR इमेज लोड नहीं हुई। नीचे पेमेंट ऐप चुनें।')),
       if(upiId.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text('UPI ID: $upiId',style:const TextStyle(fontSize:12))),
       const SizedBox(height:10),
-      if(upiId.isNotEmpty||intent.isNotEmpty)const Align(alignment:Alignment.centerLeft,child:Text('अपना पेमेंट ऐप चुनें',style:TextStyle(fontWeight:FontWeight.w800))),
-      if(upiId.isNotEmpty||intent.isNotEmpty)const SizedBox(height:8),
-      if(intent.isNotEmpty)Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
-       _upiAppButton('PhonePe',Icons.phone_android,intent,['phonepe','phone_pe']),
-       _upiAppButton('Paytm',Icons.account_balance_wallet,intent,['paytm']),
+      if(qrUrl.isNotEmpty||intent.isNotEmpty||paymentUrl.isNotEmpty)const Align(alignment:Alignment.centerLeft,child:Text('अपना पेमेंट ऐप चुनें',style:TextStyle(fontWeight:FontWeight.w800))),
+      if(qrUrl.isNotEmpty||intent.isNotEmpty||paymentUrl.isNotEmpty)const SizedBox(height:8),
+      if(qrUrl.isNotEmpty||intent.isNotEmpty||paymentUrl.isNotEmpty)Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
+       _upiAppButton('PhonePe',Icons.phone_android,intent,['phonepe','phone_pe'],paymentUrl),
+       _upiAppButton('Paytm',Icons.account_balance_wallet,intent,['paytm'],paymentUrl),
       ]),
+      if(intent.isEmpty&&paymentUrl.isNotEmpty)const Padding(padding:EdgeInsets.only(top:6),child:Text('ऐप-डायरेक्ट लिंक उपलब्ध न होने पर बटन गेटवे पेमेंट पेज खोलेगा; वहाँ UPI ऐप चुनें।',style:TextStyle(fontSize:11))),
       const SizedBox(height:8),
       Text('ऑर्डर: '+orderId,style:const TextStyle(fontSize:11)),
       const SizedBox(height:8),
@@ -1517,12 +1518,13 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
    if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));
   }finally{if(mounted)setState(()=>working=false);}
  }
- Widget _upiAppButton(String label,IconData icon,Map<String,dynamic> intent,List<String> aliases){
+ Widget _upiAppButton(String label,IconData icon,Map<String,dynamic> intent,List<String> aliases,String fallbackUrl){
   String? target;
   for(final key in aliases){
    final value=intent[key]?.toString().trim()??'';
    if(value.startsWith('https://')){target=value;break;}
   }
+  target??=fallbackUrl.startsWith('https://')?fallbackUrl:null;
   if(target==null)return const SizedBox.shrink();
   return OutlinedButton.icon(
    onPressed:()async{
@@ -1568,7 +1570,7 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
    await Supabase.instance.client.rpc('apply_ai_teacher_coupon',params:{'p_coupon_code':code});
    if(!mounted)return;
    couponController.clear();
-   setState(()=>message='BHARAT349 कूपन सफलतापूर्वक लागू हुआ। AI Teacher का Starter प्लान 1 महीने के लिए सक्रिय है।');
+   setState(()=>message='अधिकृत कूपन सफलतापूर्वक लागू हुआ। AI Teacher का Starter प्लान 1 महीने के लिए सक्रिय है।');
    await _load();
   }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
   finally{if(mounted)setState(()=>working=false);}
@@ -1580,9 +1582,18 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
    if(!mounted)return;
    setState(()=>message='AI Teacher का $plan प्लान सफलतापूर्वक सक्रिय हो गया।');
    await _load();
-  }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
-  finally{if(mounted)setState(()=>working=false);}
+  }catch(e){
+   final details=e.toString();
+   if(mounted&&details.contains('P0001')&&details.contains('वॉलेट')){
+    setState(()=>working=false);
+    await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>RupeeWalletPage(supabaseAvailable:widget.supabaseAvailable)));
+    await _load();
+    return;
+   }
+   if(mounted)setState(()=>error=details.replaceFirst('Exception: ',''));
+  }finally{if(mounted)setState(()=>working=false);}
  }
+
  @override Widget build(BuildContext context)=>Scaffold(
   bottomNavigationBar:const BannerAdSlot(),appBar:AppBar(title:Text(widget.subscriptionOnly?'AI Teacher सब्सक्रिप्शन':'रुपये वाला वॉलेट')),
   body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
@@ -1627,11 +1638,11 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
     const SizedBox(height:5),Text(subscriptionActive?'सक्रिय प्लान: ${activePlan.toUpperCase()} • समाप्ति: ${subscriptionExpiry??''}':'कोई पेड प्लान सक्रिय नहीं है। खरीदारी इसी रुपये वाले वॉलेट से होगी।',style:TextStyle(color:subscriptionActive?green:muted,fontSize:12,fontWeight:FontWeight.w700)),
     const SizedBox(height:8),
     Card(color:Colors.white,child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     const Text('फ्री सब्सक्रिप्शन कूपन',style:TextStyle(fontWeight:FontWeight.w900)),
+     const Text('अधिकृत कूपन',style:TextStyle(fontWeight:FontWeight.w900)),
      const SizedBox(height:5),
-     const Text('BHARAT349 लगाने पर Starter प्लान 1 महीने के लिए मुफ्त सक्रिय होगा।',style:TextStyle(fontSize:12)),
+     const Text('यदि आपको निजी तौर पर कूपन दिया गया है, तो उसे यहाँ दर्ज करें।',style:TextStyle(fontSize:12)),
      const SizedBox(height:8),
-     TextField(controller:couponController,enabled:!working,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'कूपन कोड',hintText:'BHARAT349')),
+     TextField(controller:couponController,enabled:!working,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'कूपन कोड दर्ज करें')),
      const SizedBox(height:8),
      SizedBox(width:double.infinity,child:FilledButton(onPressed:working?null:_applyCoupon,child:const Text('कूपन लागू करें'))),
     ]))),
