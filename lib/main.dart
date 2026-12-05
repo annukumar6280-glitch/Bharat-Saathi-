@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
@@ -17,6 +16,7 @@ import 'package:printing/printing.dart';
 import 'utility_modules.dart';
 import 'live_location_page.dart';
 import 'ai_teacher_academy.dart';
+import 'unity_ads_service.dart';
 const supabaseUrl='https://nlfdqkkrwthobvwqfepl.supabase.co';
 const supabasePublishableKey='sb_publishable_m7oDiOBmOztXrL93smgRsQ_MQXfbqKk';
 const privacyPolicyUrl='https://annukumar6280-glitch.github.io/Bharat-Saathi-/privacy-policy.html';
@@ -34,23 +34,7 @@ String money(num amount){
  final decimals=parts.length>1&&parts[1]!='00'?'.${parts[1]}':'';
  return '${negative?'−':''}$grouped$decimals';
 }
-Future<void> main()async{WidgetsFlutterBinding.ensureInitialized();var ready=false;try{await Supabase.initialize(url:supabaseUrl,publishableKey:supabasePublishableKey);ready=true;}catch(_){}if(!kIsWeb&&(defaultTargetPlatform==TargetPlatform.android||defaultTargetPlatform==TargetPlatform.iOS)){await MobileAds.instance.initialize();}runApp(BharatSaathiApp(supabaseAvailable:ready,requireAuth:true));if(ready){WidgetsBinding.instance.addPostFrameCallback((_)async{try{await LiveLocationTracker.instance.resumeIfEnabled(Supabase.instance.client);}catch(_){}});}}
-
-bool bannerAdsEnabled=true;
-const String _bannerAdUnitId='ca-app-pub-3940256099942544/6300978111';
-
-class BannerAdSlot extends StatefulWidget{
- const BannerAdSlot({super.key});
- @override State<BannerAdSlot> createState()=>_BannerAdSlotState();
-}
-class _BannerAdSlotState extends State<BannerAdSlot>{
- BannerAd? _banner;
- bool _loaded=false;
- bool get _supported=>bannerAdsEnabled&&!kIsWeb&&(defaultTargetPlatform==TargetPlatform.android||defaultTargetPlatform==TargetPlatform.iOS);
- @override void initState(){super.initState();if(_supported){final ad=BannerAd(adUnitId:_bannerAdUnitId,size:AdSize.banner,request:const AdRequest(),listener:BannerAdListener(onAdLoaded:(ad){if(mounted)setState(()=>_loaded=true);},onAdFailedToLoad:(ad,error){ad.dispose();if(mounted)setState(()=>_loaded=false);}));_banner=ad;ad.load();}}
- @override void dispose(){_banner?.dispose();super.dispose();}
- @override Widget build(BuildContext context){final ad=_banner;if(!_loaded||ad==null)return const SizedBox.shrink();return Container(width:double.infinity,height:ad.size.height.toDouble(),alignment:Alignment.center,child:AdWidget(ad:ad));}
-}
+Future<void> main()async{WidgetsFlutterBinding.ensureInitialized();var ready=false;try{await Supabase.initialize(url:supabaseUrl,publishableKey:supabasePublishableKey);ready=true;}catch(_){}await UnityAdsService.initialize();runApp(BharatSaathiApp(supabaseAvailable:ready,requireAuth:true));if(ready){WidgetsBinding.instance.addPostFrameCallback((_)async{try{await LiveLocationTracker.instance.resumeIfEnabled(Supabase.instance.client);}catch(_){}});}}
 
 class LocalStore {
  static Database? _db;
@@ -407,7 +391,7 @@ final serviceTransactions=<Record>[];
  SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton(style:FilledButton.styleFrom(backgroundColor:navy,padding:EdgeInsets.all(15)),onPressed:(){final a=double.tryParse(v.text);if(n.text.trim().isEmpty||a==null||a<=0){msg('सही जानकारी भरें');return;}save(n.text.trim(),a);Navigator.pop(c);},child:Text('सेव करें')))
  ])));
  }
- Future<void> expense()=>form('खर्च दर्ज करें','खर्च का विवरण','खर्च राशि (₹)',(n,a){setState((){expenses+=a;cash-=a;expensesList.insert(0,Record(n,'खर्च • ${DateTime.now().toLocal().toString().substring(0,16)}',a,Icons.payments_outlined));});_persist();msg('खर्च इस डिवाइस पर सेव हुआ');});
+ Future<void> expense()=>form('खर्च दर्ज करें','खर्च का विवरण','खर्च राशि (₹)',(n,a){setState((){expenses+=a;cash-=a;expensesList.insert(0,Record(n,'खर्च • ${DateTime.now().toLocal().toString().substring(0,16)}',a,Icons.payments_outlined));});_persist();msg('खर्च इस डिवाइस पर सेव हुआ');unawaited(UnityAdsService.showInterstitial());});
  Future<void> editExpense(Record record)async{
   final name=TextEditingController(text:record.name),detail=TextEditingController(text:record.detail),amount=TextEditingController(text:record.amount.toString());
   await showDialog<void>(context:context,builder:(c)=>AlertDialog(title:const Text('खर्च एडिट करें'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,decoration:const InputDecoration(labelText:'खर्च का नाम')),TextField(controller:detail,decoration:const InputDecoration(labelText:'विवरण / वजह')),TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'राशि (₹)'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('रद्द करें')),FilledButton(onPressed:(){final value=double.tryParse(amount.text);if(name.text.trim().isEmpty||value==null||value<=0){msg('सही जानकारी भरें');return;}final delta=value-record.amount;setState((){record.name=name.text.trim();record.detail=detail.text.trim();record.amount=value;expenses+=delta;cash-=delta;});_persist();Navigator.pop(c);msg('खर्च अपडेट हो गया');},child:const Text('सेव करें'))]));
@@ -428,7 +412,7 @@ final serviceTransactions=<Record>[];
     if(payment&&(due<=0||value>due)){msg('घटाई जाने वाली रकम मौजूदा बकाया से अधिक नहीं हो सकती');return;}
     final detail='$why${items.text.trim().isEmpty?'':' • सामान: ${items.text.trim()}'} • ${DateTime.now().toLocal().toString().substring(0,16)}';
     setState(()=>target.insert(0,Record(n,detail,payment?-value:value,personal?Icons.people_outline:(payment?Icons.payments_outlined:Icons.person))));
-    _persist();if(!mounted)return;Navigator.of(context).pop();msg('खाता रिकॉर्ड सेव हो गया');
+    _persist();if(!mounted)return;Navigator.of(context).pop();msg('खाता रिकॉर्ड सेव हो गया');unawaited(UnityAdsService.showInterstitial());
    },child:const Text('सेव करें')))
   ]))));
   WidgetsBinding.instance.addPostFrameCallback((_) {person.dispose();reason.dispose();items.dispose();amount.dispose();});
@@ -439,7 +423,7 @@ final serviceTransactions=<Record>[];
   final name=TextEditingController(),phone=TextEditingController();final personal=identical(target,personalKhata);
   final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(personal?'नया व्यक्ति जोड़ें':'नया ग्राहक जोड़ें'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,autofocus:true,decoration:const InputDecoration(labelText:'नाम')),const SizedBox(height:10),TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'WhatsApp मोबाइल नंबर (वैकल्पिक)'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('रद्द करें')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('सेव करें'))]));
   if(ok!=true)return;final value=name.text.trim(),list=personal?personalCustomers:shopCustomers;if(value.isEmpty){msg('नाम दर्ज करें');return;}if(list.any((c)=>c.name.trim().toLowerCase()==value.toLowerCase())){msg('यह नाम पहले से मौजूद है');return;}
-  setState(()=>list.add(KhataCustomer(id:'${personal?'personal':'shop'}-${DateTime.now().microsecondsSinceEpoch}',name:value,phone:phone.text.trim())));await _persist();if(mounted)msg('ग्राहक प्रोफाइल सेव हो गई');
+  setState(()=>list.add(KhataCustomer(id:'${personal?'personal':'shop'}-${DateTime.now().microsecondsSinceEpoch}',name:value,phone:phone.text.trim())));await _persist();if(mounted){msg('ग्राहक प्रोफाइल सेव हो गई');unawaited(UnityAdsService.showInterstitial());}
  }
  Future<void> editKhataCustomer(KhataCustomer customer,bool personal)async{
   final name=TextEditingController(text:customer.name),phone=TextEditingController(text:customer.phone);
@@ -454,7 +438,7 @@ final serviceTransactions=<Record>[];
  Future<void> addBalanceCorrection(String name,bool personal)async{
   final amount=TextEditingController(),reason=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('हिसाब में सुधार दर्ज करें'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'राशि (+ बढ़ाएँ / − घटाएँ)')),TextField(controller:reason,maxLines:2,decoration:const InputDecoration(labelText:'सुधार का कारण'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('रद्द करें')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('सुधार सेव करें'))]));
   if(ok!=true)return;final value=double.tryParse(amount.text.trim()),why=reason.text.trim();if(value==null||value==0||why.isEmpty){msg('राशि और सुधार का कारण दर्ज करें');return;}final rows=personal?personalKhata:khata;final due=rows.where((r)=>r.name.trim().toLowerCase()==name.trim().toLowerCase()).fold<double>(0,(sum,r)=>sum+r.amount);if(due+value<0){msg('सुधार के बाद बकाया शून्य से कम नहीं हो सकता');return;}
-  setState(()=>rows.insert(0,Record(name,'हिसाब सुधार • कारण: $why',value,Icons.edit_note,DateTime.now())));await _persist();if(mounted)msg('सुधार अलग रिकॉर्ड के रूप में सेव हुआ');
+  setState(()=>rows.insert(0,Record(name,'हिसाब सुधार • कारण: $why',value,Icons.edit_note,DateTime.now())));await _persist();if(mounted){msg('सुधार अलग रिकॉर्ड के रूप में सेव हुआ');unawaited(UnityAdsService.showInterstitial());}
  }
  Future<void> addGoodsEntry(String name)async{
   final item=TextEditingController(),qty=TextEditingController(text:'1'),amount=TextEditingController();String unit='piece';final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('सामान की एंट्री'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:item,decoration:const InputDecoration(labelText:'सामान का नाम')),TextField(controller:qty,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'मात्रा')),DropdownButtonFormField<String>(initialValue:unit,decoration:const InputDecoration(labelText:'यूनिट'),items:const [DropdownMenuItem(value:'piece',child:Text('पीस')),DropdownMenuItem(value:'kg',child:Text('किलो')),DropdownMenuItem(value:'g',child:Text('ग्राम')),DropdownMenuItem(value:'packet',child:Text('पैकेट')),DropdownMenuItem(value:'litre',child:Text('लीटर'))],onChanged:(v){if(v!=null)unit=v;}),TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'कुल कीमत (₹)'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('रद्द करें')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('सामान जोड़ें'))]));
@@ -1599,7 +1583,7 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
  }
 
  @override Widget build(BuildContext context)=>Scaffold(
-  bottomNavigationBar:const BannerAdSlot(),appBar:AppBar(title:Text(widget.subscriptionOnly?'AI Teacher सब्सक्रिप्शन':'रुपये वाला वॉलेट')),
+  bottomNavigationBar:widget.subscriptionOnly?null:const BannerAdSlot(),appBar:AppBar(title:Text(widget.subscriptionOnly?'AI Teacher सब्सक्रिप्शन':'रुपये वाला वॉलेट')),
   body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
    if(!widget.supabaseAvailable||Supabase.instance.client.auth.currentUser==null)const Text('वॉलेट के लिए पहले लॉगिन करें।'),
    if(error!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(error!,style:TextStyle(color:red))),
