@@ -490,7 +490,7 @@ final serviceTransactions=<Record>[];
    ExpenseOnlyPage(items:expensesList,onAdd:expense,onEdit:editExpense),
    ProfilePage(supabaseAvailable:widget.supabaseAvailable,onRestore:_restore,english:english,darkMode:darkMode,onDarkMode:(v){setState(()=>darkMode=v);_persist();},onLanguage:(v){setState(()=>english=v);_persist();},expensesList:expensesList,khata:khata,personalTransactions:personalTransactions)
  ];
- return Scaffold(appBar:AppBar(titleSpacing:17,backgroundColor:const Color(0xFFF9FAFF),foregroundColor:navy,title:Row(children:[Container(width:48,height:48,decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF292260),Color(0xFF51429B)]),borderRadius:BorderRadius.circular(16),boxShadow:[BoxShadow(color:navy.withValues(alpha:.15),blurRadius:12,offset:const Offset(0,4))]),child:const Icon(Icons.auto_stories_rounded,color:Color(0xFFFFB02E),size:30)),const SizedBox(width:11),Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[RichText(text:TextSpan(children:[TextSpan(text:english?'Bharat ':'भारत ',style:const TextStyle(color:Color(0xFFE97824),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5)),TextSpan(text:english?'Saathi':'साथी',style:const TextStyle(color:Color(0xFF16864B),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5))])),Text(english?'Smart Khata & Expenses':'स्मार्ट खाता और खर्च',style:const TextStyle(fontSize:11,color:Color(0xFF68708F),fontWeight:FontWeight.w600))])]),actions:[IconButton(onPressed:()=>setState(()=>tab=3),icon:Icon(Icons.person_outline,size:26))]),body:SafeArea(child:loaded?Column(children:[Expanded(child:IndexedStack(index:tab,children:pages))]):Center(child:CircularProgressIndicator())),bottomNavigationBar:SafeArea(top:false,child:Column(mainAxisSize:MainAxisSize.min,children:[if(tab==1||tab==2||tab==3)const BannerAdSlot(),NavigationBar(height:64,backgroundColor:const Color(0xFF30266F),indicatorColor:const Color(0xFFFFB02E),labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[NavigationDestination(icon:Icon(Icons.home_outlined),label:english?'Home':'होम'),NavigationDestination(icon:Icon(Icons.menu_book_outlined),label:english?'Khata':'खाता'),NavigationDestination(icon:Icon(Icons.payments_outlined),label:english?'Expenses':'खर्च'),NavigationDestination(icon:Icon(Icons.person_outline),label:english?'Profile':'प्रोफाइल')]) ])));
+ return Scaffold(appBar:AppBar(titleSpacing:17,backgroundColor:const Color(0xFFF9FAFF),foregroundColor:navy,title:Row(children:[Container(width:48,height:48,decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF292260),Color(0xFF51429B)]),borderRadius:BorderRadius.circular(16),boxShadow:[BoxShadow(color:navy.withValues(alpha:.15),blurRadius:12,offset:const Offset(0,4))]),child:const Icon(Icons.auto_stories_rounded,color:Color(0xFFFFB02E),size:30)),const SizedBox(width:11),Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[RichText(text:TextSpan(children:[TextSpan(text:english?'Bharat ':'भारत ',style:const TextStyle(color:Color(0xFFE97824),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5)),TextSpan(text:english?'Saathi':'साथी',style:const TextStyle(color:Color(0xFF16864B),fontSize:21,fontWeight:FontWeight.w900,letterSpacing:-.5))])),Text(english?'Smart Khata & Expenses':'स्मार्ट खाता और खर्च',style:const TextStyle(fontSize:11,color:Color(0xFF68708F),fontWeight:FontWeight.w600))])]),actions:[IconButton(onPressed:()=>setState(()=>tab=3),icon:Icon(Icons.person_outline,size:26))]),body:SafeArea(child:loaded?Column(children:[Expanded(child:IndexedStack(index:tab,children:pages))]):Center(child:CircularProgressIndicator())),bottomNavigationBar:SafeArea(top:false,child:Column(mainAxisSize:MainAxisSize.min,children:[const BannerAdSlot(),NavigationBar(height:64,backgroundColor:const Color(0xFF30266F),indicatorColor:const Color(0xFFFFB02E),labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[NavigationDestination(icon:Icon(Icons.home_outlined),label:english?'Home':'होम'),NavigationDestination(icon:Icon(Icons.menu_book_outlined),label:english?'Khata':'खाता'),NavigationDestination(icon:Icon(Icons.payments_outlined),label:english?'Expenses':'खर्च'),NavigationDestination(icon:Icon(Icons.person_outline),label:english?'Profile':'प्रोफाइल')]) ])));
  }
  Widget fab(String s,VoidCallback f)=>FloatingActionButton.extended(onPressed:f,backgroundColor:navy,foregroundColor:Colors.white,icon:Icon(Icons.add),label:Text(s));
 }
@@ -1538,6 +1538,7 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
     if(dialogContext.mounted)Navigator.of(dialogContext).pop();
     await _load();
     if(mounted)setState(()=>message='पेमेंट सफलतापूर्वक वेरिफाई हुआ और वॉलेट अपडेट हो गया।');
+    await UnityAdsService.showInterstitial();
    }else if(!silent){
     if(mounted)setState(()=>message=data['message']?.toString()??'अभी पेमेंट कन्फर्म नहीं हुआ है।');
    }
@@ -1697,6 +1698,22 @@ class _RewardReferralPageState extends State<RewardReferralPage>{
   }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
   finally{if(mounted)setState(()=>working=false);}
  }
+ Future<void> _watchRewardedAd()async{
+  final user=Supabase.instance.client.auth.currentUser;
+  if(!widget.supabaseAvailable||user==null){setState(()=>error='Rewarded Ad देखने के लिए पहले लॉगिन करें।');return;}
+  setState(()=>working=true);
+  try{
+   final completed=await UnityAdsService.showRewarded(serverId:user.id);
+   if(!mounted)return;
+   if(completed){
+    setState(()=>message='विज्ञापन पूरा हुआ। Unity के सुरक्षित सर्वर-कॉलबैक से पुष्टि होने पर 1 Reward Coin जुड़ जाएगा।');
+    await _load();
+   }else{
+    setState(()=>error='विज्ञापन पूरा नहीं हुआ या अभी उपलब्ध नहीं है। कोई Coin नहीं जोड़ा गया।');
+   }
+  }catch(e){if(mounted)setState(()=>error=e.toString());}
+  finally{if(mounted)setState(()=>working=false);}
+ }
  Future<void> _convertRewards()async{
   final coins=(rewardCoins~/100)*100;
   if(coins<100){setState(()=>error='कन्वर्ट करने के लिए कम-से-कम 100 Reward Coins चाहिए।');return;}
@@ -1726,7 +1743,7 @@ class _RewardReferralPageState extends State<RewardReferralPage>{
     const SizedBox(height:5),const Text('100 Reward Coins = ₹5. बदले गए रुपये आपके अलग INR वॉलेट में जमा होंगे।',style:TextStyle(fontSize:12)),
     const SizedBox(height:8),FilledButton(onPressed:working||rewardCoins<100?null:_convertRewards,child:Text('₹${((rewardCoins~/100)*5)} में बदलें')),
    ]))),
-   Card(color:surfaceColor,child:const ListTile(leading:Icon(Icons.ondemand_video),title:Text('Rewarded Ad'),subtitle:Text('एक पूरा rewarded ad = 1 Reward Coin। विज्ञापन का सर्वर-साइड सत्यापन जुड़ने के बाद ही कॉइन मिलेंगे।'))),
+   Card(color:surfaceColor,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.ondemand_video),title:Text('Rewarded Ad'),subtitle:Text('पूरा विज्ञापन देखने पर 1 Reward Coin मिलेगा। सुरक्षित सर्वर पुष्टि जरूरी है।')),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:working?null:_watchRewardedAd,icon:const Icon(Icons.play_circle_outline),label:const Text('विज्ञापन देखें और 1 Coin पाएँ')))]))),
    const SizedBox(height:12),
    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('Refer & Earn',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
