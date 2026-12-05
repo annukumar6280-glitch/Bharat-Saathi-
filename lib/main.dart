@@ -283,6 +283,7 @@ class RetailerHome extends StatefulWidget{final bool supabaseAvailable,testModeS
 class _RetailerHomeState extends State<RetailerHome> with WidgetsBindingObserver{
  Timer? _autoSyncDebounce;
  Timer? _autoSyncRetry;
+ bool _openingAiTeacher=false;
  bool _cloudSyncBusy=false;
  int tab=0;double cash=0,expenses=0,personalBudget=0;String personalBudgetName='व्यक्तिगत खर्च सीमा';bool loaded=false,english=false,darkMode=false;
  final _prefs=SharedPreferencesAsync();
@@ -477,12 +478,30 @@ final serviceTransactions=<Record>[];
 
  void setPersonalBudget()=>form('खर्च सीमा सेट करें','सीमा का नाम','अधिकतम राशि (₹)',(n,a){setState((){personalBudget=a;personalBudgetName=n;});_persist();msg('खर्च सीमा सेव हुई');});
  void personalEntry(bool income)=>form(income?'व्यक्तिगत आय दर्ज करें':'व्यक्तिगत खर्च दर्ज करें',income?'आय का स्रोत':'खर्च का विवरण',income?'आय राशि (₹)':'खर्च राशि (₹)',(n,a){setState(()=>personalTransactions.insert(0,Record(n,income?'आय • अभी':'खर्च • अभी',income?a:-a,income?Icons.trending_up:Icons.payments_outlined)));_persist();msg('व्यक्तिगत रिकॉर्ड इस डिवाइस पर सेव हुआ');});
+ Future<void> _openAiTeacher()async{
+  if(_openingAiTeacher)return;
+  _openingAiTeacher=true;
+  Widget destination=RupeeWalletPage(supabaseAvailable:widget.supabaseAvailable);
+  try{
+   final user=widget.supabaseAvailable?Supabase.instance.client.auth.currentUser:null;
+   if(user!=null){
+    final subscription=await Supabase.instance.client.from('ai_teacher_subscriptions')
+      .select('status,expires_at').eq('user_id',user.id).maybeSingle();
+    final expiry=DateTime.tryParse(subscription?['expires_at']?.toString()??'');
+    final active=subscription?['status']=='active'&&expiry!=null&&expiry.isAfter(DateTime.now().toUtc());
+    if(active)destination=AiTeacherAcademyPage(supabaseAvailable:widget.supabaseAvailable,english:english);
+   }
+   if(mounted)await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>destination));
+  }catch(_){
+   if(mounted)await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>RupeeWalletPage(supabaseAvailable:widget.supabaseAvailable)));
+  }finally{_openingAiTeacher=false;}
+ }
  @override Widget build(BuildContext context){
  final currentUser=widget.supabaseAvailable?Supabase.instance.client.auth.currentUser:null;
  final metadataName=currentUser?.userMetadata?['full_name'];
  final accountName=metadataName is String&&metadataName.trim().isNotEmpty?metadataName.trim():(currentUser?.email?.split('@').first??'').trim();
  final pages=<Widget>[
-  Dashboard(english:english,supabaseAvailable:widget.supabaseAvailable,accountName:accountName,onAddMoney:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>RupeeWalletPage(supabaseAvailable:widget.supabaseAvailable))),onKhata:()=>setState(()=>tab=1),onDocument:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const BillListPage())),onTools:(kind)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>switch(kind){'location'=>LiveLocationPage(supabaseAvailable:widget.supabaseAvailable,english:english),'academy'=>AiTeacherAcademyPage(supabaseAvailable:widget.supabaseAvailable,english:english),_=>UtilityModulePage(kind:kind,title:const {'qr':'QR Code Maker','poster':'AI Poster Maker & Video Maker','reminders':'Reminders & Notes','calculator':'Smart Calculator'}[kind]??'Tools')}))),
+  Dashboard(english:english,supabaseAvailable:widget.supabaseAvailable,accountName:accountName,onAddMoney:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>RupeeWalletPage(supabaseAvailable:widget.supabaseAvailable))),onKhata:()=>setState(()=>tab=1),onDocument:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const BillListPage())),onTools:(kind){if(kind=='academy'){_openAiTeacher();return;}Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>switch(kind){'location'=>LiveLocationPage(supabaseAvailable:widget.supabaseAvailable,english:english),_=>UtilityModulePage(kind:kind,title:const {'qr':'QR Code Maker','poster':'AI Poster Maker & Video Maker','reminders':'Reminders & Notes','calculator':'Smart Calculator'}[kind]??'Tools')}));},
   KhataHubPage(shop:khata,personal:personalKhata,onShop:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LocalLedgerPage(title:'दुकानदार का खाता',items:khata,customers:shopCustomers,personal:false,onAddPerson:()=>addLedgerPerson(khata),onCreditForPerson:(n)=>entry(false,n),onPaymentForPerson:(n)=>entry(true,n),onGoods:(n)=>addGoodsEntry(n),onCorrection:(n)=>addBalanceCorrection(n,false),onEditRecord:(r)=>editLedgerRecord(r,khata),onRenamePerson:(n)=>renameLedgerPerson(n,khata),onEditCustomer:(c)=>editKhataCustomer(c,false),onDeleteCustomer:(c)=>deleteKhataCustomer(c,false),onReminder:(c)=>sendKhataReminder(c,false)))),onPersonal:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LocalLedgerPage(title:'पर्सनल उधार',items:personalKhata,customers:personalCustomers,personal:true,onAddPerson:()=>addLedgerPerson(personalKhata),onCreditForPerson:(n)=>personalLoanEntry(false,n),onPaymentForPerson:(n)=>personalLoanEntry(true,n),onGoods:(n)=>Future<void>.value(),onCorrection:(n)=>addBalanceCorrection(n,true),onEditRecord:(r)=>editLedgerRecord(r,personalKhata),onRenamePerson:(n)=>renameLedgerPerson(n,personalKhata),onEditCustomer:(c)=>editKhataCustomer(c,true),onDeleteCustomer:(c)=>deleteKhataCustomer(c,true),onReminder:(c)=>sendKhataReminder(c,true)))),onLinked:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LinkedKhataPage(supabaseAvailable:widget.supabaseAvailable)))),
    ExpenseOnlyPage(items:expensesList,onAdd:expense,onEdit:editExpense),
    ProfilePage(supabaseAvailable:widget.supabaseAvailable,onRestore:_restore,english:english,darkMode:darkMode,onDarkMode:(v){setState(()=>darkMode=v);_persist();},onLanguage:(v){setState(()=>english=v);_persist();},expensesList:expensesList,khata:khata,personalTransactions:personalTransactions)
@@ -1385,8 +1404,9 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
  String activePlan='free';String? subscriptionExpiry,error,message;
  List<Map<String,dynamic>> history=[];
  final TextEditingController depositAmountController=TextEditingController(text:'1');
+ final TextEditingController couponController=TextEditingController();
  @override void initState(){super.initState();_load();}
- @override void dispose(){depositAmountController.dispose();super.dispose();}
+ @override void dispose(){depositAmountController.dispose();couponController.dispose();super.dispose();}
  Future<void> _submitWalletTopup()async{
   final raw=depositAmountController.text.trim().replaceAll(',','');
   final parts=raw.split('.');
@@ -1476,9 +1496,9 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
       const SizedBox(height:10),
       if(upiId.isNotEmpty||intent.isNotEmpty)const Align(alignment:Alignment.centerLeft,child:Text('अपना पेमेंट ऐप चुनें',style:TextStyle(fontWeight:FontWeight.w800))),
       if(upiId.isNotEmpty||intent.isNotEmpty)const SizedBox(height:8),
-      if(intent.isNotEmpty)Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
-       _upiAppButton('PhonePe',Icons.phone_android,intent,['phonepe','phone_pe']),
-       _upiAppButton('Paytm',Icons.account_balance_wallet,intent,['paytm']),
+      if(upiId.isNotEmpty)Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
+       _upiAppButton('PhonePe',Icons.phone_android,upiId,amountPaise,orderId,'phonepe','pay'),
+       _upiAppButton('Paytm',Icons.account_balance_wallet,upiId,amountPaise,orderId,'paytmmp','pay'),
       ]),
       if(paymentUrl.isNotEmpty)TextButton.icon(
        onPressed:()=>launchUrl(Uri.parse(paymentUrl),mode:LaunchMode.externalApplication),
@@ -1500,20 +1520,20 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
    if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));
   }finally{if(mounted)setState(()=>working=false);}
  }
- Widget _upiAppButton(String label,IconData icon,Map<String,dynamic> intent,List<String> aliases){
-  String? target;
-  for(final key in aliases){
-   final value=intent[key]?.toString().trim()??'';
-   if(value.startsWith('https://')||value.startsWith('http://')){target=value;break;}
-  }
-  if(target==null)return const SizedBox.shrink();
+ Widget _upiAppButton(String label,IconData icon,String upiId,int amountPaise,String orderId,String scheme,String host){
+  final account=upiId.trim();
+  if(account.isEmpty||!account.contains('@'))return const SizedBox.shrink();
+  final target=Uri(scheme:scheme,host:host,queryParameters:{
+   'pa':account,'pn':'Bharat Saathi','tr':orderId,
+   'tn':'Wallet top-up','am':(amountPaise/100).toStringAsFixed(2),'cu':'INR',
+  });
   return OutlinedButton.icon(
    onPressed:()async{
     try{
-     final launched=await launchUrl(Uri.parse(target!),mode:LaunchMode.externalApplication);
-     if(!launched)throw Exception('UPI लिंक नहीं खुला');
+     final launched=await launchUrl(target,mode:LaunchMode.externalApplication);
+     if(!launched)throw Exception('App not installed or UPI link unavailable');
     }catch(_){
-     if(mounted)setState(()=>error='$label पेमेंट लिंक नहीं खुल पाया। QR स्कैन करके भुगतान करें।');
+     if(mounted)setState(()=>error='$label ऐप नहीं खुल पाया। QR स्कैन करके भुगतान करें।');
     }
    },
    icon:Icon(icon,size:18),label:Text(label),
@@ -1543,6 +1563,19 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
   }
  }
 
+ Future<void> _applyCoupon()async{
+  final code=couponController.text.trim();
+  if(code.isEmpty){setState(()=>error='कूपन कोड दर्ज करें।');return;}
+  setState(()=>working=true);
+  try{
+   await Supabase.instance.client.rpc('apply_ai_teacher_coupon',params:{'p_coupon_code':code});
+   if(!mounted)return;
+   couponController.clear();
+   setState(()=>message='BHARAT349 कूपन सफलतापूर्वक लागू हुआ। AI Teacher का Starter प्लान 1 महीने के लिए सक्रिय है।');
+   await _load();
+  }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
+  finally{if(mounted)setState(()=>working=false);}
+ }
  Future<void> _buyPlan(String plan)async{
   setState(()=>working=true);
   try{
@@ -1595,6 +1628,15 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
     const Text('AI Teacher Monthly Plans',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
     const SizedBox(height:5),Text(subscriptionActive?'सक्रिय प्लान: ${activePlan.toUpperCase()} • समाप्ति: ${subscriptionExpiry??''}':'कोई पेड प्लान सक्रिय नहीं है। खरीदारी इसी रुपये वाले वॉलेट से होगी।',style:TextStyle(color:subscriptionActive?green:muted,fontSize:12,fontWeight:FontWeight.w700)),
     const SizedBox(height:8),
+    Card(color:Colors.white,child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     const Text('फ्री सब्सक्रिप्शन कूपन',style:TextStyle(fontWeight:FontWeight.w900)),
+     const SizedBox(height:5),
+     const Text('BHARAT349 लगाने पर Starter प्लान 1 महीने के लिए मुफ्त सक्रिय होगा।',style:TextStyle(fontSize:12)),
+     const SizedBox(height:8),
+     TextField(controller:couponController,enabled:!working,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'कूपन कोड',hintText:'BHARAT349')),
+     const SizedBox(height:8),
+     SizedBox(width:double.infinity,child:FilledButton(onPressed:working?null:_applyCoupon,child:const Text('कूपन लागू करें'))),
+    ])),
     for(final plan in const [('starter','Starter','₹349 / महीना','5 मिनट रोज़'),('premium','Premium','₹499 / महीना','10 मिनट रोज़'),('pro','Pro','₹999 / महीना','20 मिनट रोज़')])
      Card(color:Colors.white,child:ListTile(
       title:Text(plan.$2,style:const TextStyle(fontWeight:FontWeight.w900)),
