@@ -483,7 +483,7 @@ final serviceTransactions=<Record>[];
  final metadataName=currentUser?.userMetadata?['full_name'];
  final accountName=metadataName is String&&metadataName.trim().isNotEmpty?metadataName.trim():(currentUser?.email?.split('@').first??'').trim();
  final pages=<Widget>[
-  Dashboard(english:english,supabaseAvailable:widget.supabaseAvailable,accountName:accountName,onKhata:()=>setState(()=>tab=1),onDocument:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const BillListPage())),onTools:(kind)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>switch(kind){'location'=>LiveLocationPage(supabaseAvailable:widget.supabaseAvailable,english:english),'academy'=>AiTeacherAcademyPage(supabaseAvailable:widget.supabaseAvailable,english:english),_=>UtilityModulePage(kind:kind,title:const {'qr':'QR Code Maker','poster':'AI Poster Maker & Video Maker','reminders':'Reminders & Notes','calculator':'Smart Calculator'}[kind]??'Tools')}))),
+  Dashboard(english:english,supabaseAvailable:widget.supabaseAvailable,accountName:accountName,onAddMoney:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>RupeeWalletPage(supabaseAvailable:widget.supabaseAvailable))),onKhata:()=>setState(()=>tab=1),onDocument:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const BillListPage())),onTools:(kind)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>switch(kind){'location'=>LiveLocationPage(supabaseAvailable:widget.supabaseAvailable,english:english),'academy'=>AiTeacherAcademyPage(supabaseAvailable:widget.supabaseAvailable,english:english),_=>UtilityModulePage(kind:kind,title:const {'qr':'QR Code Maker','poster':'AI Poster Maker & Video Maker','reminders':'Reminders & Notes','calculator':'Smart Calculator'}[kind]??'Tools')}))),
   KhataHubPage(shop:khata,personal:personalKhata,onShop:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LocalLedgerPage(title:'दुकानदार का खाता',items:khata,customers:shopCustomers,personal:false,onAddPerson:()=>addLedgerPerson(khata),onCreditForPerson:(n)=>entry(false,n),onPaymentForPerson:(n)=>entry(true,n),onGoods:(n)=>addGoodsEntry(n),onCorrection:(n)=>addBalanceCorrection(n,false),onEditRecord:(r)=>editLedgerRecord(r,khata),onRenamePerson:(n)=>renameLedgerPerson(n,khata),onEditCustomer:(c)=>editKhataCustomer(c,false),onDeleteCustomer:(c)=>deleteKhataCustomer(c,false),onReminder:(c)=>sendKhataReminder(c,false)))),onPersonal:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LocalLedgerPage(title:'पर्सनल उधार',items:personalKhata,customers:personalCustomers,personal:true,onAddPerson:()=>addLedgerPerson(personalKhata),onCreditForPerson:(n)=>personalLoanEntry(false,n),onPaymentForPerson:(n)=>personalLoanEntry(true,n),onGoods:(n)=>Future<void>.value(),onCorrection:(n)=>addBalanceCorrection(n,true),onEditRecord:(r)=>editLedgerRecord(r,personalKhata),onRenamePerson:(n)=>renameLedgerPerson(n,personalKhata),onEditCustomer:(c)=>editKhataCustomer(c,true),onDeleteCustomer:(c)=>deleteKhataCustomer(c,true),onReminder:(c)=>sendKhataReminder(c,true)))),onLinked:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>LinkedKhataPage(supabaseAvailable:widget.supabaseAvailable)))),
    ExpenseOnlyPage(items:expensesList,onAdd:expense,onEdit:editExpense),
    ProfilePage(supabaseAvailable:widget.supabaseAvailable,onRestore:_restore,english:english,darkMode:darkMode,onDarkMode:(v){setState(()=>darkMode=v);_persist();},onLanguage:(v){setState(()=>english=v);_persist();},expensesList:expensesList,khata:khata,personalTransactions:personalTransactions)
@@ -497,7 +497,7 @@ class Dashboard extends StatelessWidget {
   final bool english;
   final bool supabaseAvailable;
   final String accountName;
-  final VoidCallback onKhata, onDocument;
+  final VoidCallback onAddMoney, onKhata, onDocument;
   final ValueChanged<String> onTools;
 
   const Dashboard({
@@ -505,6 +505,7 @@ class Dashboard extends StatelessWidget {
     required this.english,
     required this.supabaseAvailable,
     required this.accountName,
+    required this.onAddMoney,
     required this.onKhata,
     required this.onDocument,
     required this.onTools,
@@ -546,6 +547,19 @@ class Dashboard extends StatelessWidget {
                       maxLines: 1, overflow: TextOverflow.ellipsis, softWrap: false,
                       style: const TextStyle(color: Color(0xFF16864B), fontSize: 14, fontWeight: FontWeight.w900),
                     )),
+                    const SizedBox(width:8),
+                    FilledButton.tonalIcon(
+                      onPressed:onAddMoney,
+                      icon:const Icon(Icons.add,size:16),
+                      label:Text(english?'Add Money':'ऐड मनी'),
+                      style:FilledButton.styleFrom(
+                        foregroundColor:const Color(0xFF16864B),
+                        backgroundColor:const Color(0xFFE8F5EC),
+                        padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),
+                        visualDensity:VisualDensity.compact,
+                        textStyle:const TextStyle(fontSize:12,fontWeight:FontWeight.w800),
+                      ),
+                    ),
                   ]);
                 },
               ),
@@ -1463,10 +1477,10 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
       const SizedBox(height:10),
       if(upiId.isNotEmpty||intent.isNotEmpty)const Align(alignment:Alignment.centerLeft,child:Text('अपना पेमेंट ऐप चुनें',style:TextStyle(fontWeight:FontWeight.w800))),
       if(upiId.isNotEmpty||intent.isNotEmpty)const SizedBox(height:8),
-      if(upiId.isNotEmpty||intent.isNotEmpty)Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
-       _upiAppButton('Google Pay',Icons.account_balance,intent,upiId,amountPaise,orderId,'google_pay',['gpay','googlepay','google_pay'], 'com.google.android.apps.nbu.paisa.user'),
-       _upiAppButton('PhonePe',Icons.phone_android,intent,upiId,amountPaise,orderId,'phonepe',['phonepe','phone_pe'], 'com.phonepe.app'),
-       _upiAppButton('Paytm',Icons.account_balance_wallet,intent,upiId,amountPaise,orderId,'paytm',['paytm'], 'net.one97.paytm'),
+      if(intent.isNotEmpty)Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
+       _upiAppButton('PhonePe',Icons.phone_android,intent,['phonepe','phone_pe']),
+       _upiAppButton('Paytm',Icons.account_balance_wallet,intent,['paytm']),
+       _upiAppButton('Google Pay',Icons.account_balance,intent,['gpay','googlepay','google_pay']),
       ]),
       if(paymentUrl.isNotEmpty)TextButton.icon(
        onPressed:()=>launchUrl(Uri.parse(paymentUrl),mode:LaunchMode.externalApplication),
@@ -1488,37 +1502,22 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
    if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));
   }finally{if(mounted)setState(()=>working=false);}
  }
- Widget _upiAppButton(String label,IconData icon,Map<String,dynamic> intent,String upiId,int amountPaise,String orderId,String provider,List<String> aliases,String packageName){
+ Widget _upiAppButton(String label,IconData icon,Map<String,dynamic> intent,List<String> aliases){
   String? target;
   for(final key in aliases){
    final value=intent[key]?.toString().trim()??'';
-   if(value.startsWith('upi://')||value.startsWith('https://')||value.startsWith('http://')){target=value;break;}
+   if(value.startsWith('https://')||value.startsWith('http://')){target=value;break;}
   }
-  final upiUri=target!=null
-   ?Uri.parse(target)
-   :Uri(scheme:'upi',host:'pay',queryParameters:{
-     'pa':upiId,'pn':'Bharat Saathi','am':(amountPaise/100).toStringAsFixed(2),
-     'tr':orderId,'tn':'Bharat Saathi wallet recharge','cu':'INR'
-    });
+  // Gram's app intents are gateway-hosted universal links. Do not force-open
+  // those HTTPS links with an app package or replace them with a guessed UPI URI.
+  if(target==null)return const SizedBox.shrink();
   return OutlinedButton.icon(
    onPressed:()async{
     try{
-     if(defaultTargetPlatform==TargetPlatform.android){
-      await AndroidIntent(
-       action:'action_view',
-       data:upiUri.toString(),
-       package:packageName,
-      ).launch();
-     }else{
-      final launched=await launchUrl(upiUri,mode:LaunchMode.externalApplication);
-      if(!launched)throw Exception('UPI ऐप नहीं खुला');
-     }
+     final launched=await launchUrl(Uri.parse(target!),mode:LaunchMode.externalApplication);
+     if(!launched)throw Exception('UPI लिंक नहीं खुला');
     }catch(_){
-     try{
-      await launchUrl(upiUri,mode:LaunchMode.externalApplication);
-     }catch(__){
-      if(mounted)setState(()=>error='$label नहीं खुल पाया। ऐप इंस्टॉल है तो दोबारा कोशिश करें या अन्य UPI विकल्प चुनें।');
-     }
+     if(mounted)setState(()=>error='$label पेमेंट लिंक नहीं खुल पाया। QR स्कैन करके भुगतान करें।');
     }
    },
    icon:Icon(icon,size:18),label:Text(label),
