@@ -1521,7 +1521,7 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
      controller:depositAmountController,
      enabled:!working,
      keyboardType:const TextInputType.numberWithOptions(decimal:true),
-     inputFormatters:[FilteringTextInputFormatter.allow(RegExp(r'^\\d*\\.?\\d{0,2}'))],
+     inputFormatters:[FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))],
      decoration:const InputDecoration(
       labelText:'डिपॉजिट राशि (₹)',
       hintText:'राशि दर्ज करें',
