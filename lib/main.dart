@@ -1433,7 +1433,10 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
    final orderId=data['orderId']?.toString()??'';
    final paymentUrl=data['paymentUrl']?.toString()??'';
    final qrUrl=data['qrUrl']?.toString()??'';
-   if(orderId.isEmpty||(paymentUrl.isEmpty&&qrUrl.isEmpty))throw Exception('पेमेंट लिंक या QR उपलब्ध नहीं है।');
+   final upiId=data['upiId']?.toString()??'';
+   final intentRaw=data['intent'];
+   final intent=intentRaw is Map?Map<String,dynamic>.from(intentRaw):<String,dynamic>{};
+   if(orderId.isEmpty||(paymentUrl.isEmpty&&qrUrl.isEmpty&&upiId.isEmpty&&intent.isEmpty))throw Exception('पेमेंट लिंक या QR उपलब्ध नहीं है।');
    if(!mounted)return;
    await showDialog<void>(
     context:context,
@@ -1443,17 +1446,27 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
       Text('रिचार्ज राशि: ₹'+(amountPaise/100).toStringAsFixed(2),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:18)),
       const SizedBox(height:12),
-      if(qrUrl.isNotEmpty)Image.network(qrUrl,height:210,width:210,fit:BoxFit.contain,
-       errorBuilder:(_,__,___)=>const Text('QR इमेज लोड नहीं हुई। नीचे UPI पेमेंट लिंक खोलें।')),
+      if(qrUrl.isNotEmpty)Image.network(qrUrl,height:190,width:190,fit:BoxFit.contain,
+       errorBuilder:(_,__,___)=>const Text('QR इमेज लोड नहीं हुई। नीचे पेमेंट ऐप चुनें।')),
+      if(upiId.isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text('UPI ID: $upiId',style:const TextStyle(fontSize:12))),
+      const SizedBox(height:10),
+      if(upiId.isNotEmpty||intent.isNotEmpty)const Align(alignment:Alignment.centerLeft,child:Text('अपना पेमेंट ऐप चुनें',style:TextStyle(fontWeight:FontWeight.w800))),
+      if(upiId.isNotEmpty||intent.isNotEmpty)const SizedBox(height:8),
+      if(upiId.isNotEmpty||intent.isNotEmpty)Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
+       _upiAppButton('Google Pay',Icons.account_balance,intent,upiId,amountPaise,orderId,'google_pay',['gpay','googlepay','google_pay'], 'com.google.android.apps.nbu.paisa.user'),
+       _upiAppButton('PhonePe',Icons.phone_android,intent,upiId,amountPaise,orderId,'phonepe',['phonepe','phone_pe'], 'com.phonepe.app'),
+       _upiAppButton('Paytm',Icons.account_balance_wallet,intent,upiId,amountPaise,orderId,'paytm',['paytm'], 'net.one97.paytm'),
+      ]),
+      if(paymentUrl.isNotEmpty)TextButton.icon(
+       onPressed:()=>launchUrl(Uri.parse(paymentUrl),mode:LaunchMode.externalApplication),
+       icon:const Icon(Icons.open_in_new),label:const Text('अन्य UPI विकल्प / पेमेंट लिंक'),
+      ),
+      const SizedBox(height:8),
       Text('ऑर्डर: '+orderId,style:const TextStyle(fontSize:11)),
       const SizedBox(height:8),
-      const Text('पेमेंट पूरा करने के बाद “पेमेंट जाँचें” दबाएँ। पैसा तभी वॉलेट में जुड़ेगा जब गेटवे भुगतान की पुष्टि करेगा।',style:TextStyle(fontSize:12)),
+      const Text('पेमेंट पूरा करने के बाद “पेमेंट जाँचें” दबाएँ। पैसा तभी वॉलेट में जुड़ेगा जब गेटवे सर्वर भुगतान और सही राशि की पुष्टि करेगा।',style:TextStyle(fontSize:12)),
      ])),
      actions:[
-      if(paymentUrl.isNotEmpty)TextButton(
-       onPressed:()=>launchUrl(Uri.parse(paymentUrl),mode:LaunchMode.externalApplication),
-       child:const Text('UPI पेमेंट खोलें'),
-      ),
       FilledButton(
        onPressed:()=>_verifyWalletTopup(orderId,dialogContext),
        child:const Text('पेमेंट जाँचें'),
@@ -1465,6 +1478,34 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
   }catch(e){
    if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));
   }finally{if(mounted)setState(()=>working=false);}
+ }
+ Widget _upiAppButton(String label,IconData icon,Map<String,dynamic> intent,String upiId,int amountPaise,String orderId,String provider,List<String> aliases,String packageName){
+  String? target;
+  for(final key in aliases){
+   final value=intent[key]?.toString().trim()??'';
+   if(value.startsWith('upi://')||value.startsWith('intent://')||value.startsWith('https://')||value.startsWith('http://')){target=value;break;}
+  }
+  if(target==null&&upiId.isNotEmpty){
+   final query=Uri(queryParameters:{
+    'pa':upiId,'pn':'Bharat Saathi','am':(amountPaise/100).toStringAsFixed(2),
+    'tr':orderId,'tn':'Bharat Saathi wallet recharge','cu':'INR'
+   }).query;
+   target='intent://pay?$query#Intent;scheme=upi;package=$packageName;end';
+  }
+  return OutlinedButton.icon(
+   onPressed:target==null?null:()async{
+    final uri=Uri.parse(target!);
+    final launched=await launchUrl(uri,mode:LaunchMode.externalApplication);
+    if(!launched&&upiId.isNotEmpty){
+     final fallback=Uri(scheme:'upi',host:'pay',queryParameters:{
+      'pa':upiId,'pn':'Bharat Saathi','am':(amountPaise/100).toStringAsFixed(2),
+      'tr':orderId,'tn':'Bharat Saathi wallet recharge','cu':'INR'
+     });
+     await launchUrl(fallback,mode:LaunchMode.externalApplication);
+    }
+   },
+   icon:Icon(icon,size:18),label:Text(label),
+  );
  }
  Future<void> _verifyWalletTopup(String orderId,BuildContext dialogContext)async{
   try{
