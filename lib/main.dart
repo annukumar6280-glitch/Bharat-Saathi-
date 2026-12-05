@@ -481,7 +481,7 @@ final serviceTransactions=<Record>[];
  Future<void> _openAiTeacher()async{
   if(_openingAiTeacher)return;
   _openingAiTeacher=true;
-  Widget destination=RupeeWalletPage(supabaseAvailable:widget.supabaseAvailable);
+  Widget destination=RupeeWalletPage(supabaseAvailable:widget.supabaseAvailable,subscriptionOnly:true);
   try{
    final user=widget.supabaseAvailable?Supabase.instance.client.auth.currentUser:null;
    if(user!=null){
@@ -493,7 +493,7 @@ final serviceTransactions=<Record>[];
    }
    if(mounted)await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>destination));
   }catch(_){
-   if(mounted)await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>RupeeWalletPage(supabaseAvailable:widget.supabaseAvailable)));
+   if(mounted)await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>RupeeWalletPage(supabaseAvailable:widget.supabaseAvailable,subscriptionOnly:true)));
   }finally{_openingAiTeacher=false;}
  }
  @override Widget build(BuildContext context){
@@ -1395,7 +1395,8 @@ class ProfilePage extends StatelessWidget{
 }
 class RupeeWalletPage extends StatefulWidget{
  final bool supabaseAvailable;
- const RupeeWalletPage({super.key,required this.supabaseAvailable});
+ final bool subscriptionOnly;
+ const RupeeWalletPage({super.key,required this.supabaseAvailable,this.subscriptionOnly=false});
  @override State<RupeeWalletPage> createState()=>_RupeeWalletPageState();
 }
 class _RupeeWalletPageState extends State<RupeeWalletPage>{
@@ -1583,18 +1584,18 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
   finally{if(mounted)setState(()=>working=false);}
  }
  @override Widget build(BuildContext context)=>Scaffold(
-  bottomNavigationBar:const BannerAdSlot(),appBar:AppBar(title:const Text('रुपये वाला वॉलेट')),
+  bottomNavigationBar:const BannerAdSlot(),appBar:AppBar(title:Text(widget.subscriptionOnly?'AI Teacher सब्सक्रिप्शन':'रुपये वाला वॉलेट')),
   body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
    if(!widget.supabaseAvailable||Supabase.instance.client.auth.currentUser==null)const Text('वॉलेट के लिए पहले लॉगिन करें।'),
    if(error!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(error!,style:TextStyle(color:red))),
    if(message!=null)Padding(padding:const EdgeInsets.only(bottom:8),child:Text(message!,style:TextStyle(color:green,fontWeight:FontWeight.w700))),
-   Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF24345B),Color(0xFF52628A)]),borderRadius:BorderRadius.circular(20)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   if(!widget.subscriptionOnly)Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF24345B),Color(0xFF52628A)]),borderRadius:BorderRadius.circular(20)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('रुपये वाला वॉलेट',style:TextStyle(color:Colors.white70)),
     const SizedBox(height:7),Text('₹${(balancePaise/100).toStringAsFixed(2)}',style:TextStyle(color:gold,fontSize:32,fontWeight:FontWeight.w900)),
     const SizedBox(height:7),const Text('AI फोटो, AI वीडियो और AI Teacher सब्सक्रिप्शन के लिए बैलेंस।',style:TextStyle(color:Colors.white70,fontSize:12))
    ])),
-   const SizedBox(height:12),
-   Card(color:surfaceColor,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   if(!widget.subscriptionOnly)const SizedBox(height:12),
+   if(!widget.subscriptionOnly)Card(color:surfaceColor,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('वॉलेट में पैसे जोड़ें',style:TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
     const SizedBox(height:5),
     const Text('UPI से सुरक्षित रिचार्ज • न्यूनतम ₹1 • अधिकतम राशि की कोई तय सीमा नहीं',style:TextStyle(fontSize:12)),
@@ -1619,7 +1620,7 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
     )),
     if(working)const Padding(padding:EdgeInsets.only(top:10),child:LinearProgressIndicator()),
    ]))),
-   const SizedBox(height:10),
+   if(!widget.subscriptionOnly)const SizedBox(height:10),
    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('AI Teacher Monthly Plans',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
     const SizedBox(height:5),Text(subscriptionActive?'सक्रिय प्लान: ${activePlan.toUpperCase()} • समाप्ति: ${subscriptionExpiry??''}':'कोई पेड प्लान सक्रिय नहीं है। खरीदारी इसी रुपये वाले वॉलेट से होगी।',style:TextStyle(color:subscriptionActive?green:muted,fontSize:12,fontWeight:FontWeight.w700)),
@@ -1641,9 +1642,10 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
      )),
     Text('माइक छोड़ते ही टाइमर रुकता है। AI Teacher का जवाब सुनने का समय नहीं कटता। लिखकर सवाल-जवाब सभी प्लान में उपलब्ध हैं।',style:TextStyle(color:muted,fontSize:12)),
    ])),
-   const SizedBox(height:14),Text('रुपये वाले वॉलेट की हिस्ट्री',style:TextStyle(color:navy,fontSize:17,fontWeight:FontWeight.w900)),
-   if(history.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('अभी कोई वॉलेट ट्रांजैक्शन नहीं है।')),
-   ...history.map((row){final credit=row['direction']=='credit';final amount=(row['amount_paise'] as num).toInt();final date=row['created_at']?.toString()??'';return Card(color:surfaceColor,child:ListTile(leading:Icon(credit?Icons.add_circle_outline:Icons.remove_circle_outline,color:credit?green:red),title:Text(row['description']?.toString()??row['entry_type'].toString()),subtitle:Text(date.replaceFirst('T',' ').substring(0,date.length>16?16:date.length)),trailing:Text('${credit?'+':'−'}₹${(amount/100).toStringAsFixed(2)}',style:TextStyle(color:credit?green:red,fontWeight:FontWeight.w900))));})
+   if(!widget.subscriptionOnly)const SizedBox(height:14),
+   if(!widget.subscriptionOnly)Text('रुपये वाले वॉलेट की हिस्ट्री',style:TextStyle(color:navy,fontSize:17,fontWeight:FontWeight.w900)),
+   if(!widget.subscriptionOnly&&history.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('अभी कोई वॉलेट ट्रांजैक्शन नहीं है।')),
+   if(!widget.subscriptionOnly)...history.map((row){final credit=row['direction']=='credit';final amount=(row['amount_paise'] as num).toInt();final date=row['created_at']?.toString()??'';return Card(color:surfaceColor,child:ListTile(leading:Icon(credit?Icons.add_circle_outline:Icons.remove_circle_outline,color:credit?green:red),title:Text(row['description']?.toString()??row['entry_type'].toString()),subtitle:Text(date.replaceFirst('T',' ').substring(0,date.length>16?16:date.length)),trailing:Text('${credit?'+':'−'}₹${(amount/100).toStringAsFixed(2)}',style:TextStyle(color:credit?green:red,fontWeight:FontWeight.w900))));})
   ])
  );
 }
