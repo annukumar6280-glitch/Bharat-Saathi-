@@ -1439,10 +1439,20 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
    final intent=intentRaw is Map?Map<String,dynamic>.from(intentRaw):<String,dynamic>{};
    if(orderId.isEmpty||(paymentUrl.isEmpty&&qrUrl.isEmpty&&upiId.isEmpty&&intent.isEmpty))throw Exception('पेमेंट लिंक या QR उपलब्ध नहीं है।');
    if(!mounted)return;
+   bool autoChecking=false;
+   Timer? paymentCheckTimer;
    await showDialog<void>(
     context:context,
     barrierDismissible:false,
-    builder:(dialogContext)=>AlertDialog(
+    builder:(dialogContext){
+     paymentCheckTimer??=Timer.periodic(const Duration(seconds:5),(timer)async{
+      if(!dialogContext.mounted){timer.cancel();return;}
+      if(autoChecking)return;
+      autoChecking=true;
+      try{await _verifyWalletTopup(orderId,dialogContext,silent:true);}
+      finally{autoChecking=false;}
+     });
+     return AlertDialog(
      title:const Text('UPI पेमेंट करें'),
      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
       Text('रिचार्ज राशि: ₹'+(amountPaise/100).toStringAsFixed(2),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:18)),
@@ -1465,17 +1475,15 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
       const SizedBox(height:8),
       Text('ऑर्डर: '+orderId,style:const TextStyle(fontSize:11)),
       const SizedBox(height:8),
-      const Text('पेमेंट पूरा करने के बाद “पेमेंट जाँचें” दबाएँ। पैसा तभी वॉलेट में जुड़ेगा जब गेटवे सर्वर भुगतान और सही राशि की पुष्टि करेगा।',style:TextStyle(fontSize:12)),
+      const Text('पेमेंट पूरा होते ही सिस्टम हर 5 सेकंड में गेटवे से अपने-आप पुष्टि करेगा। पुष्टि मिलते ही वॉलेट बैलेंस अपने-आप अपडेट हो जाएगा।',style:TextStyle(fontSize:12)),
      ])),
      actions:[
-      FilledButton(
-       onPressed:()=>_verifyWalletTopup(orderId,dialogContext),
-       child:const Text('पेमेंट जाँचें'),
-      ),
       TextButton(onPressed:()=>Navigator.of(dialogContext).pop(),child:const Text('बंद करें')),
      ],
-    ),
+    );
+    },
    );
+   paymentCheckTimer?.cancel();
   }catch(e){
    if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));
   }finally{if(mounted)setState(()=>working=false);}
@@ -1516,7 +1524,7 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
    icon:Icon(icon,size:18),label:Text(label),
   );
  }
- Future<void> _verifyWalletTopup(String orderId,BuildContext dialogContext)async{
+ Future<void> _verifyWalletTopup(String orderId,BuildContext dialogContext,{bool silent=false})async{
   try{
    final response=await Supabase.instance.client.functions.invoke(
     'gram-wallet-payments',
@@ -1532,11 +1540,11 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
     if(dialogContext.mounted)Navigator.of(dialogContext).pop();
     await _load();
     if(mounted)setState(()=>message='पेमेंट सफलतापूर्वक वेरिफाई हुआ और वॉलेट अपडेट हो गया।');
-   }else{
+   }else if(!silent){
     if(mounted)setState(()=>message=data['message']?.toString()??'अभी पेमेंट कन्फर्म नहीं हुआ है।');
    }
   }catch(e){
-   if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));
+   if(!silent&&mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));
   }
  }
 
