@@ -1500,10 +1500,6 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
        _upiAppButton('PhonePe',Icons.phone_android,upiId,amountPaise,orderId,'phonepe','pay'),
        _upiAppButton('Paytm',Icons.account_balance_wallet,upiId,amountPaise,orderId,'paytmmp','pay'),
       ]),
-      if(paymentUrl.isNotEmpty)TextButton.icon(
-       onPressed:()=>launchUrl(Uri.parse(paymentUrl),mode:LaunchMode.externalApplication),
-       icon:const Icon(Icons.open_in_new),label:const Text('अन्य UPI विकल्प / पेमेंट लिंक'),
-      ),
       const SizedBox(height:8),
       Text('ऑर्डर: '+orderId,style:const TextStyle(fontSize:11)),
       const SizedBox(height:8),
