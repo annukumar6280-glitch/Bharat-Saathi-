@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'unity_ads_service.dart';
 
 class LiveLocationPage extends StatefulWidget {
   final bool supabaseAvailable;
@@ -241,6 +242,7 @@ class _LiveLocationPageState extends State<LiveLocationPage> with WidgetsBinding
       if (enabled) {
         await _tracker.start(_db);
         if (mounted) setState(() => _sharing = true);
+        await UnityAdsService.showInterstitial();
         _message(t('लाइव लोकेशन शेयरिंग चालू है।', 'Live location sharing is on.'));
       } else {
         await _tracker.stop();
@@ -274,6 +276,7 @@ class _LiveLocationPageState extends State<LiveLocationPage> with WidgetsBinding
       _message(t('अगर इस नंबर से अकाउंट है, तो अनुरोध भेज दिया गया है।',
           'If this number has an account, a request has been sent.'));
       await _load(silent: true);
+      await UnityAdsService.showInterstitial();
     } catch (_) {
       _message(t('अनुरोध नहीं भेजा जा सका।', 'Could not send request.'));
     } finally {
@@ -348,6 +351,7 @@ class _LiveLocationPageState extends State<LiveLocationPage> with WidgetsBinding
       return;
     }
     _selectFriend(friend);
+    await UnityAdsService.showInterstitial();
     final nativeUri = Uri.parse('google.navigation:q=$lat,$lng&mode=d');
     try {
       final opened = await launchUrl(nativeUri, mode: LaunchMode.externalApplication);
@@ -443,12 +447,14 @@ class _LiveLocationPageState extends State<LiveLocationPage> with WidgetsBinding
     final incoming = _friends.where((e) => e['status'] == 'pending' && e['is_requester'] != true).toList();
     final reminders = _requests.where((e) => e['status'] == 'pending' && e['is_incoming'] == true).toList();
     return Scaffold(
+      bottomNavigationBar: const BannerAdSlot(),
       appBar: AppBar(title: Text(t('Family & Friends Live Location', 'Family & Friends Live Location')),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
+        actions: [IconButton(onPressed: () async { await _load(); await UnityAdsService.showInterstitial(); }, icon: const Icon(Icons.refresh))]),
       body: !widget.supabaseAvailable
           ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(t('लाइव लोकेशन के लिए फिलहाल सर्वर कनेक्शन उपलब्ध नहीं है।', 'Live location is unavailable because the server connection is not ready.'))))
           : _loading ? const Center(child: CircularProgressIndicator()) :
-      RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.fromLTRB(14, 8, 14, 28), children: [
+      RefreshIndicator(onRefresh: () async { await _load(); await UnityAdsService.showInterstitial(); }, child: ListView(padding: const EdgeInsets.fromLTRB(14, 8, 14, 28), children: [
+        const BannerAdSlot(),
         Card(color: const Color(0xFF5639C8), child: Padding(padding: const EdgeInsets.all(16), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
