@@ -1634,7 +1634,7 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
      TextField(controller:couponController,enabled:!working,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'कूपन कोड',hintText:'BHARAT349')),
      const SizedBox(height:8),
      SizedBox(width:double.infinity,child:FilledButton(onPressed:working?null:_applyCoupon,child:const Text('कूपन लागू करें'))),
-    ])),
+    ]))),
     for(final plan in const [('starter','Starter','₹349 / महीना','5 मिनट रोज़'),('premium','Premium','₹499 / महीना','10 मिनट रोज़'),('pro','Pro','₹999 / महीना','20 मिनट रोज़')])
      Card(color:Colors.white,child:ListTile(
       title:Text(plan.$2,style:const TextStyle(fontWeight:FontWeight.w900)),
