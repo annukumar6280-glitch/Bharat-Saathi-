@@ -1142,23 +1142,6 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
               child: Text('नमस्ते, $_studentName',
                 style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.blueGrey)),
             ),
-          if (_profileLoaded) Card(child: Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            const Text('आपका कोर्स और लेसन',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-            const SizedBox(height:10),
-            DropdownButtonFormField<String>(initialValue:_learningGoals.contains(_topic)?_topic:(_learningGoals.isNotEmpty?_learningGoals.first:null),isExpanded:true,decoration:const InputDecoration(labelText:'विषय / स्किल',border:OutlineInputBorder()),
-              items:_learningGoals.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
-              onChanged:(v){if(v==null)return;final mapped=_courseForGoal(v);setState(() { _topic=mapped; _part=_selectedParts.first.title; _lesson=_selectedParts.first.lessons.first; _answer=null; });}),
-            const SizedBox(height:8),
-            DropdownButtonFormField<String>(initialValue:_selectedParts.any((p)=>p.title==_part)?_part:_selectedParts.first.title,isExpanded:true,decoration:const InputDecoration(labelText:'लेवल / भाग',border:OutlineInputBorder()),items:_selectedParts.map((p)=>DropdownMenuItem(value:p.title,child:Text(p.title))).toList(),onChanged:(v){if(v!=null)setState(() { _part=v; _lesson=_selectedParts.firstWhere((p)=>p.title==v).lessons.first; _answer=null; });}),
-            const SizedBox(height:8),
-            DropdownButtonFormField<String>(initialValue:_selectedPart.lessons.contains(_lesson)?_lesson:_selectedPart.lessons.first,isExpanded:true,decoration:const InputDecoration(labelText:'लेसन चुनें',border:OutlineInputBorder()),items:_selectedPart.lessons.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v) => setState(() { _lesson=v??_lesson; _answer=null; })),
-            const SizedBox(height:8),
-            Text('लेसन टेस्ट: ${_completedQuizzes.contains(_topic+'::'+_part+'::'+_lesson)?'पूरा':'बाकी'} • पूरे लेसन: ${_completedQuizzes.length}',style:const TextStyle(color:Colors.blueGrey,fontSize:12,fontWeight:FontWeight.w700)),
-            const SizedBox(height:8),
-            Row(children:[Expanded(child:FilledButton.icon(onPressed:_asking?null:_teachFullLesson,icon:const Icon(Icons.menu_book),label:const Text('लेसन नोटपैड में खोलें'))),const SizedBox(width:8),Expanded(child:FilledButton.tonalIcon(onPressed:_asking?null:_runQuiz,icon:const Icon(Icons.quiz_outlined),label:const Text('लेसन टेस्ट')))]),
-            SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_asking?null:()=>_runQuiz(daily:true),icon:const Icon(Icons.today_outlined),label:const Text('आज का दैनिक टेस्ट'))),
-          ]))),
-          const SizedBox(height: 18),
           Row(key: _notebookSectionKey, children:[const Icon(Icons.edit_note_rounded,size:26),const SizedBox(width:8),const Expanded(child:Text('आपकी पढ़ाई की नोटबुक',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),Text('${_notebookEntries.length} नोट्स',style:const TextStyle(fontSize:12,color:Colors.blueGrey))]),
           const SizedBox(height:8),
           if(_notebookEntries.isEmpty) Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(children:const[Icon(Icons.menu_book_outlined,size:42,color:Colors.blueGrey),SizedBox(height:8),Text('अभी आपकी नोटबुक खाली है',style:TextStyle(fontWeight:FontWeight.w700)),Text('AI Teacher से सवाल पूछें। सवाल और जवाब अपने-आप सेव होंगे।',textAlign:TextAlign.center)])))
@@ -1172,58 +1155,6 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
             ])));}),
           ],
           const SizedBox(height: 18),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-                  colors: [Color(0xFFEAF2FF), Color(0xFFF6ECFF)])),
-              child: Column(children: [
-                AnimatedTeacherAvatar(speaking: _speaking, listening: _listening),
-                const SizedBox(height: 6),
-                Text(
-                  _speaking ? 'मैं समझा रहा हूँ, ध्यान से सुनिए।'
-                    : _listening ? 'मैं सुन रहा हूँ, अपना सवाल बोलिए।'
-                    : 'अपना सवाल बोलकर पूछिए। मैं जवाब आवाज़ में भी बताऊँगा।',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF26365C))),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: Listener(
-                    onPointerDown: (_) {
-                      _micPointerHeld = true;                      if (!_asking && !_listening) _startVoiceInput();
-                    },
-                    onPointerUp: (_) {
-                      _micPointerHeld = false;
-                      if (_listening) _releaseVoiceInput();
-                    },
-                    onPointerCancel: (_) {
-                      _micPointerHeld = false;
-                      if (_listening) _releaseVoiceInput();
-                    },
-                    child: FilledButton.icon(
-                      onPressed: () {},
-                      icon: Icon(_listening ? Icons.mic_rounded : Icons.mic_none_rounded),
-                      label: Text(_listening ? 'बोलते समय माइक दबाकर रखें • छोड़ते ही रुकेगा' : 'बोलने के लिए माइक दबाकर रखें'),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'आज का वॉइस प्लान: ${_voicePlanTier.toUpperCase()} • शेष ${_voiceRemaining ~/ 60} मिनट ${_voiceRemaining % 60} सेकंड',
-                    style: const TextStyle(color: Color(0xFF43516E), fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                if (_voiceMessage != null)
-                  Padding(padding: const EdgeInsets.only(top: 8),
-                    child: Text(_voiceMessage!, style: const TextStyle(color: Colors.deepOrange, fontSize: 12))),
-              ]),
-            ),
-          ),
           const SizedBox(height: 8),
           Card(
             child: Padding(
@@ -1248,34 +1179,54 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
                       ),
                     ]),
                   ),
-                TextField(
-                  controller: _question,
-                  minLines: 2,
-                  maxLines: 5,
-                  textInputAction: TextInputAction.newline,
-                  decoration: const InputDecoration(
-                    hintText: 'यहाँ अपना सवाल लिखें…',
-                    border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.all(12),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   IconButton.filledTonal(
-                    tooltip: 'किताब के पेज की फोटो जोड़ें',
+                    tooltip: 'गैलरी से फोटो जोड़ें',
                     onPressed: _asking ? null : _chooseQuestionPhoto,
-                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    icon: const Icon(Icons.photo_library_outlined),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(child: FilledButton.icon(
-                    onPressed: _asking ? null : _askTeacher,
-                    icon: _asking
-                      ? const SizedBox(width: 18, height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.send_rounded),
-                    label: Text(_asking ? 'जवाब तैयार हो रहा है…' : 'पूछें'),
+                  const SizedBox(width: 6),
+                  Expanded(child: TextField(
+                    controller: _question,
+                    minLines: 2,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.newline,
+                    decoration: const InputDecoration(
+                      hintText: 'यहाँ अपना सवाल लिखें…',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.all(10),
+                    ),
                   )),
+                  const SizedBox(width: 6),
+                  Listener(
+                    onPointerDown: (_) {
+                      _micPointerHeld = true;
+                      if (!_asking && !_listening) _startVoiceInput();
+                    },
+                    onPointerUp: (_) {
+                      _micPointerHeld = false;
+                      if (_listening) _releaseVoiceInput();
+                    },
+                    onPointerCancel: (_) {
+                      _micPointerHeld = false;
+                      if (_listening) _releaseVoiceInput();
+                    },
+                    child: IconButton.filledTonal(
+                      tooltip: _listening ? 'बोलना पूरा होने पर छोड़ें' : 'बोलकर सवाल पूछें',
+                      onPressed: () {},
+                      icon: Icon(_listening ? Icons.mic_rounded : Icons.mic_none_rounded),
+                    ),
+                  ),
                 ]),
+                const SizedBox(height: 8),
+                SizedBox(width: double.infinity, child: FilledButton.icon(
+                  onPressed: _asking ? null : _askTeacher,
+                  icon: _asking
+                    ? const SizedBox(width: 18, height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.send_rounded),
+                  label: Text(_asking ? 'जवाब तैयार हो रहा है…' : 'पूछें'),
+                )),
                 if (_error != null)
                   Padding(padding: const EdgeInsets.only(top: 8),
                     child: Align(alignment: Alignment.centerLeft,
