@@ -1479,7 +1479,7 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
       if(intent.isNotEmpty)Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
        _upiAppButton('PhonePe',Icons.phone_android,intent,['phonepe','phone_pe']),
        _upiAppButton('Paytm',Icons.account_balance_wallet,intent,['paytm']),
-       _upiAppButton('Google Pay / अन्य UPI',Icons.account_balance,intent,['gpay','googlepay','google_pay'],fallbackUrl:paymentUrl),
+       _upiAppButton('Google Pay',Icons.account_balance,intent,['gpay','googlepay','google_pay']),
       ]),
       if(paymentUrl.isNotEmpty)TextButton.icon(
        onPressed:()=>launchUrl(Uri.parse(paymentUrl),mode:LaunchMode.externalApplication),
@@ -1501,16 +1501,12 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
    if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));
   }finally{if(mounted)setState(()=>working=false);}
  }
- Widget _upiAppButton(String label,IconData icon,Map<String,dynamic> intent,List<String> aliases,{String? fallbackUrl}){
+ Widget _upiAppButton(String label,IconData icon,Map<String,dynamic> intent,List<String> aliases){
   String? target;
   for(final key in aliases){
    final value=intent[key]?.toString().trim()??'';
    if(value.startsWith('https://')||value.startsWith('http://')){target=value;break;}
   }
-  // Gram currently supplies direct intents for PhonePe/Paytm. If Google Pay
-  // has no dedicated intent, open Gram's hosted checkout so its generic UPI
-  // app chooser can launch GPay without inventing a merchant UPI URI.
-  if(target==null && fallbackUrl != null && (fallbackUrl.startsWith('https://') || fallbackUrl.startsWith('http://'))) target=fallbackUrl;
   if(target==null)return const SizedBox.shrink();
   return OutlinedButton.icon(
    onPressed:()async{
