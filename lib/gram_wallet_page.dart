@@ -41,7 +41,7 @@ class _GramWalletPageState extends State<GramWalletPage> {
     super.dispose();
   }
 
-  String _money(int paise) => '₹\${(paise / 100).toStringAsFixed(2)}';
+  String _money(int paise) => '₹${(paise / 100).toStringAsFixed(2)}';
 
   void _showMessage(String value, {bool error = false}) {
     if (!mounted) return;
@@ -123,8 +123,8 @@ class _GramWalletPageState extends State<GramWalletPage> {
     } on FunctionException catch (e) {
       final details = e.details;
       final message = details is Map
-          ? details['error']?.toString() ?? 'Payment service error (\${e.status})'
-          : 'Payment service error (\${e.status})';
+          ? details['error']?.toString() ?? 'Payment service error (${e.status})'
+          : 'Payment service error (${e.status})';
       _showMessage(message, error: true);
     } catch (e) {
       _showMessage(
@@ -187,7 +187,7 @@ class _GramWalletPageState extends State<GramWalletPage> {
       if (!automatic) {
         final details = e.details;
         _showMessage(
-          details is Map ? details['error']?.toString() ?? 'Verification failed (\${e.status})' : 'Verification failed (\${e.status})',
+          details is Map ? details['error']?.toString() ?? 'Verification failed (${e.status})' : 'Verification failed (${e.status})',
           error: true,
         );
       }
@@ -454,7 +454,7 @@ class _GramWalletPageState extends State<GramWalletPage> {
         title: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(created == null ? '' : created.toLocal().toString().substring(0, 16)),
         trailing: Text(
-          '\${credit ? '+' : '−'}\${_money(paise)}',
+          '${credit ? '+' : '−'}${_money(paise)}',
           style: TextStyle(fontWeight: FontWeight.w900, color: credit ? const Color(0xFF16864B) : const Color(0xFFB42318)),
         ),
       ),
