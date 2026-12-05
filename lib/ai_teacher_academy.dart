@@ -95,7 +95,6 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
   int _voiceUsedSeconds = 0;
   int _voiceDailyLimitSeconds = 300;
   String _voicePlanTier = 'free';
-  String? _voiceMessage;
   final Set<String> _completedQuizzes = {};
   bool _asking = false;
   String? _answer;
@@ -131,10 +130,6 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       (title: 'स्तर 6 • विशेषज्ञ स्तर', lessons: ['विशेषज्ञ तरीके और अच्छे अभ्यास', 'स्वतंत्र प्रोजेक्ट', 'गलतियों की पहचान और सुधार', 'सीखे हुए कौशल का प्रदर्शन', 'अंतिम मूल्यांकन']),
     ];
   }
-
-  ({String title, List<String> lessons}) get _selectedPart =>
-      _selectedParts.firstWhere((part) => part.title == _part,
-          orElse: () => _selectedParts.first);
 
   static const _lessonQuizRows = <String, List<List<String>>>{
     'Self introduction': [
@@ -692,7 +687,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     return result;
   }
 
-  Future<void> _runQuiz({bool daily=false}) async {
+) async {
     final prefs=await SharedPreferences.getInstance();if(!mounted)return;
     List<Map<String,dynamic>> bank;
     if(daily){
@@ -832,7 +827,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       if (mounted) setState(() { _voiceUsedSeconds = used.clamp(0, 1200).toInt(); _voiceDailyLimitSeconds = ((row['daily_limit_seconds'] as num?)?.toInt() ?? 300).clamp(300, 1200).toInt(); _voicePlanTier = row['plan_tier']?.toString() ?? 'free'; });
       return true;
     } catch (_) {
-      if (mounted) setState(() => _voiceMessage = 'वॉइस सीमा जाँचने के लिए इंटरनेट कनेक्शन जरूरी है।');
+      if (mounted) setState(() => _error = 'वॉइस सीमा जाँचने के लिए इंटरनेट कनेक्शन जरूरी है।');
       return false;
     }
   }
@@ -874,7 +869,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
         await prefs.remove(_voicePendingSessionKey);
       } catch (_) {
         updated = _voiceDailyLimitSeconds;
-        if (mounted) setState(() => _voiceMessage = 'वॉइस उपयोग सर्वर से सिंक नहीं हुआ। इंटरनेट जुड़ने पर दोबारा जाँचें।');
+        if (mounted) setState(() => _error = 'वॉइस उपयोग सर्वर से सिंक नहीं हुआ। इंटरनेट जुड़ने पर दोबारा जाँचें।');
       }
     }
     if (mounted) setState(() { _voiceUsedSeconds = updated; _listening = false; });
@@ -886,13 +881,13 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     if (!mounted) return;
     final remaining = _voiceRemaining;
     if (remaining <= 0) {
-      setState(() => _voiceMessage = 'आज की आपकी दैनिक वॉइस सीमा पूरी हो गई है।');
+      setState(() => _error = 'आज की आपकी दैनिक वॉइस सीमा पूरी हो गई है।');
       return;
     }
     final microphone = await Permission.microphone.request();
     if (!mounted) return;
     if (!microphone.isGranted) {
-      setState(() => _voiceMessage = 'बोलकर सवाल पूछने के लिए माइक्रोफोन की अनुमति दें।');
+      setState(() => _error = 'बोलकर सवाल पूछने के लिए माइक्रोफोन की अनुमति दें।');
       return;
     }
     if (!_speechInitialized) {      _speechInitialized = await _speech.initialize(
@@ -910,16 +905,16 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
           _voiceFinalizeTimer?.cancel();
           _voiceConversationMode = false;
           _finishVoiceSession();
-          if (mounted) setState(() => _voiceMessage = 'आवाज़ पहचान नहीं हो पाई। दोबारा कोशिश करें।');
+          if (mounted) setState(() => _error = 'आवाज़ पहचान नहीं हो पाई। दोबारा कोशिश करें।');
         },
       );
       if (!mounted) return;
     }
     if (!_speechInitialized) {
-      setState(() => _voiceMessage = 'इस फोन में Speech Recognition उपलब्ध नहीं है।');
+      setState(() => _error = 'इस फोन में Speech Recognition उपलब्ध नहीं है।');
       return;
     }
-    setState(() { _voiceMessage = null; _listening = true; _voiceConversationMode = true; });
+    setState(() { _listening = true; _voiceConversationMode = true; });
     _voiceRecognizedText = '';
     _voiceQuestionSubmitted = false;
     _voiceStopwatch.start();
@@ -942,7 +937,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       if (!_micPointerHeld) await _releaseVoiceInput();
     } catch (_) {
       await _finishVoiceSession();
-      if (mounted) setState(() => _voiceMessage = 'माइक्रोफोन शुरू नहीं हो पाया।');
+      if (mounted) setState(() => _error = 'माइक्रोफोन शुरू नहीं हो पाया।');
     }
   }
 
@@ -1015,7 +1010,7 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
       if (mounted) {
         setState(() {
           _speaking = false;
-          _voiceMessage = 'इस फोन में चुनी गई भाषा की आवाज़ उपलब्ध नहीं है।';
+          _error = 'इस फोन में चुनी गई भाषा की आवाज़ उपलब्ध नहीं है।';
         });
       }
     }
@@ -1044,20 +1039,6 @@ class _AiTeacherAcademyPageState extends State<AiTeacherAcademyPage> with Widget
     _tts.stop();
     _question.dispose();
     super.dispose();
-  }
-
-  Future<void> _teachFullLesson() async {
-    _question.text = _teacherEnglish
-        ? 'Teach the complete lesson "$_lesson" in $_topic from the absolute basics for ${_studentClass.isEmpty ? 'a beginner learner' : _studentClass}. Explain objectives, key terms, concepts step by step, worked examples, practice, common mistakes, review questions and homework. Make it self-contained.'
-        : 'मुझे $_topic विषय का लेसन "$_lesson" ${_studentClass.isEmpty ? 'शुरुआती स्तर' : _studentClass + ' के स्तर'} के अनुसार बिल्कुल शुरुआत से विस्तार से पढ़ाइए। पहले सीखने के लक्ष्य, परिभाषाएँ, जरूरी शब्द, क्रमवार उदाहरण, व्यावहारिक अभ्यास, आम गलतियाँ, आसान से कठिन सवाल, अंत में 5 जाँच प्रश्न और गृहकार्य दीजिए। उत्तर पूरा और स्वयं में उपयोगी हो।';
-    await _askTeacher(isLesson: true);
-    if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _notebookSectionKey.currentContext;
-      if (target != null) {
-        Scrollable.ensureVisible(target, alignment: 0.04, duration: const Duration(milliseconds: 450), curve: Curves.easeOut);
-      }
-    });
   }
 
   Future<void> _askTeacher({bool isLesson = false}) async {
