@@ -24,6 +24,20 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Your session is invalid. Please sign in again." }, 401);
   }
 
+  const { data: subscription, error: subscriptionError } = await userClient
+    .from("ai_teacher_subscriptions")
+    .select("plan_tier")
+    .eq("user_id", authData.user.id)
+    .eq("status", "active")
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+  if (subscriptionError) {
+    return json({ error: "AI Teacher subscription could not be verified. Please try again." }, 503);
+  }
+  if (!subscription) {
+    return json({ error: "AI Teacher खोलने के लिए सक्रिय सब्सक्रिप्शन जरूरी है। BHARAT349 कूपन या प्लान लागू करें।" }, 403);
+  }
+
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch {
     return json({ error: "Invalid JSON request." }, 400);
