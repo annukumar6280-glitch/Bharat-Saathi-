@@ -1621,6 +1621,7 @@ class _RupeeWalletPageState extends State<RupeeWalletPage>{
     if(working)const Padding(padding:EdgeInsets.only(top:10),child:LinearProgressIndicator()),
    ]))),
    if(!widget.subscriptionOnly)const SizedBox(height:10),
+   if(widget.subscriptionOnly)OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>RupeeWalletPage(supabaseAvailable:widget.supabaseAvailable))),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('वॉलेट में पैसे जोड़ें')),
    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:surfaceColor,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     const Text('AI Teacher Monthly Plans',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
     const SizedBox(height:5),Text(subscriptionActive?'सक्रिय प्लान: ${activePlan.toUpperCase()} • समाप्ति: ${subscriptionExpiry??''}':'कोई पेड प्लान सक्रिय नहीं है। खरीदारी इसी रुपये वाले वॉलेट से होगी।',style:TextStyle(color:subscriptionActive?green:muted,fontSize:12,fontWeight:FontWeight.w700)),
