@@ -15,6 +15,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'unity_ads_service.dart';
 
 const _ink=Color(0xFF25205C);
 
@@ -29,7 +30,7 @@ class UtilityModulePage extends StatelessWidget {
       'calculator'=>const _BusinessCalculator(),
       _=>const _QrTool(),
     };
-    return Scaffold(appBar:AppBar(title:Text(title)),body:page);
+    return WillPopScope(onWillPop:()async{if(kind=='calculator')await UnityAdsService.showInterstitial();return true;},child:Scaffold(appBar:AppBar(title:Text(title)),body:Column(children:[const BannerAdSlot(),Expanded(child:page),const BannerAdSlot()])));
   }
 }
 
@@ -77,10 +78,11 @@ class _QrToolState extends State<_QrTool>{
    const Padding(padding:EdgeInsets.only(top:8),child:Text('नोट: मोबाइल नंबर तभी काम करेगा जब वह वास्तविक UPI ID हो। केवल नंबर से बैंक में दर्ज नाम अपने-आप नहीं मिल सकता। QR बनाने से पहले UPI ID को अपने UPI ऐप में जाँच लें।',style:TextStyle(fontSize:12,color:Colors.black54))),
   ]else TextField(controller:input,onChanged:(_)=>setState(()=>generated=false),decoration:const InputDecoration(labelText:'Text या Website URL',hintText:'https://example.com')),
   const SizedBox(height:16),
-  FilledButton(onPressed:(){
+  FilledButton(onPressed:()async{
    if(mode=='upi'&&_upiPayload==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('सही UPI ID (जैसे name@upi) और वैध रकम दर्ज करें।')));return;}
    if(input.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('पहले जानकारी दर्ज करें।')));return;}
    setState(()=>generated=true);
+   await UnityAdsService.showInterstitial();
   },child:const Text('QR कोड बनाएँ')),
   if(generated)Center(child:RepaintBoundary(key:qrKey,child:Container(color:Colors.white,padding:const EdgeInsets.all(14),child:QrImageView(data:mode=='upi'?_upiPayload!:input.text.trim(),size:240)))),
   OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>_QrScanner(onValue:(v){setState(()=>scanned=v);Navigator.pop(context);}))),icon:const Icon(Icons.qr_code_scanner),label:const Text('QR स्कैन करें')),
@@ -618,6 +620,7 @@ class _ReminderToolState extends State<_ReminderTool>{
   try{final scheduled=await _scheduleReminder(id,reminderTitle,when);if(scheduled&&mounted)setState(()=>notificationMessage='रिमाइंडर सेव और शेड्यूल हो गया।');}
   catch(_){if(mounted)setState(()=>notificationMessage='रिमाइंडर सेव है, लेकिन नोटिफिकेशन शेड्यूल नहीं हो पाया।');}
   if(mounted)setState((){});
+  await UnityAdsService.showInterstitial();
  }
  void _editNote(int index){
   final note=notes[index];
