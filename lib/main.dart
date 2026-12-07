@@ -1706,8 +1706,26 @@ class _RewardReferralPageState extends State<RewardReferralPage>{
    final completed=await UnityAdsService.showRewarded(serverId:user.id);
    if(!mounted)return;
    if(completed){
-    setState(()=>message='विज्ञापन पूरा हुआ। Unity के सुरक्षित सर्वर-कॉलबैक से पुष्टि होने पर 1 Reward Coin जुड़ जाएगा।');
-    await _load();
+    final balanceBeforeAd=rewardCoins;
+    setState(()=>{
+     error=null;
+     message='विज्ञापन पूरा हुआ। Unity सर्वर से पुष्टि आने पर Reward Coin अपने-आप अपडेट होगा…';
+    });
+    // Unity S2S callbacks are asynchronous. Poll the server-side wallet briefly
+    // instead of reading it only once immediately after the video closes.
+    for(var attempt=0;attempt<20;attempt++){
+     await Future.delayed(const Duration(seconds:3));
+     if(!mounted)return;
+     await _load();
+     if(!mounted)return;
+     if(rewardCoins>balanceBeforeAd){
+      setState(()=>message='पुष्टि हो गई! आपके खाते में 1 Reward Coin जुड़ गया।');
+      break;
+     }
+     if(attempt==19){
+      setState(()=>message='विज्ञापन पूरा हुआ। Unity की सर्वर-पुष्टि अभी नहीं आई है। कुछ देर बाद इस पेज को दोबारा खोलें; पुष्टि होते ही Coin बैलेंस में दिखेगा।');
+     }
+    }
    }else{
     setState(()=>error='विज्ञापन पूरा नहीं हुआ या अभी उपलब्ध नहीं है। कोई Coin नहीं जोड़ा गया।');
    }
