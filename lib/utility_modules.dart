@@ -803,7 +803,7 @@ class _BusinessCalculatorState extends State<_BusinessCalculator>{
   setState((){history.add('लागत ${_fmt(values[0])}, बिक्री ${_fmt(values[1])}, मुनाफा ${_fmt(profit)}');expression='मुनाफा • Margin ${_fmt(margin)}%';display=_fmt(profit);first=null;operator=null;fresh=true;});
  }
  Widget _key(String label,{Color? color,Color? textColor,VoidCallback? onTap,bool wide=false}){
-  return Expanded(flex:wide?2:1,child:Padding(padding:const EdgeInsets.all(5),child:Material(color:color??const Color(0xFFF5F2FF),elevation:3,shadowColor:const Color(0x1D5369B5),borderRadius:BorderRadius.circular(18),child:InkWell(borderRadius:BorderRadius.circular(18),onTap:onTap,child:Container(height:((MediaQuery.sizeOf(context).height-260)/6-10).clamp(42.0,64.0),alignment:Alignment.center,decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFE0E6F5))),child:Text(label,style:TextStyle(color:textColor??_ink,fontSize:label.length>3?17:23,fontWeight:FontWeight.w800)))))));
+  return Expanded(flex:wide?2:1,child:Padding(padding:const EdgeInsets.all(5),child:Material(color:color??const Color(0xFFF5F2FF),elevation:3,shadowColor:const Color(0x1D5369B5),borderRadius:BorderRadius.circular(18),child:InkWell(borderRadius:BorderRadius.circular(18),onTap:onTap,child:Container(height:((MediaQuery.sizeOf(context).height-380)/6).clamp(38.0,56.0),alignment:Alignment.center,decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFE0E6F5))),child:Text(label,style:TextStyle(color:textColor??_ink,fontSize:label.length>3?17:23,fontWeight:FontWeight.w800)))))));
  }
  @override Widget build(BuildContext context){
   final rows=<Widget>[
