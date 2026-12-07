@@ -1717,8 +1717,8 @@ class _RewardReferralPageState extends State<RewardReferralPage>{
    // regardless of the SDK boolean. Snapshot balance before opening the ad so
    // a fast callback cannot be missed.
    var credited=false;
-   for(var attempt=0;attempt<20;attempt++){
-    await Future.delayed(const Duration(seconds:3));
+   for(var attempt=0;attempt<10;attempt++){
+    await Future.delayed(const Duration(seconds:1));
     if(!mounted)return;
     await _load();
     if(!mounted)return;
