@@ -1707,7 +1707,7 @@ class _RewardReferralPageState extends State<RewardReferralPage>{
    if(!mounted)return;
    if(completed){
     final balanceBeforeAd=rewardCoins;
-    setState(()=>{
+    setState(() {
      error=null;
      message='विज्ञापन पूरा हुआ। Unity सर्वर से पुष्टि आने पर Reward Coin अपने-आप अपडेट होगा…';
     });
