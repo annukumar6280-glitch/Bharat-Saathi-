@@ -1701,33 +1701,37 @@ class _RewardReferralPageState extends State<RewardReferralPage>{
  Future<void> _watchRewardedAd()async{
   final user=Supabase.instance.client.auth.currentUser;
   if(!widget.supabaseAvailable||user==null){setState(()=>error='Rewarded Ad देखने के लिए पहले लॉगिन करें।');return;}
+  final balanceBeforeAd=rewardCoins;
   setState(()=>working=true);
   try{
    final completed=await UnityAdsService.showRewarded(serverId:user.id);
    if(!mounted)return;
-   if(completed){
-    final balanceBeforeAd=rewardCoins;
-    setState(() {
-     error=null;
-     message='विज्ञापन पूरा हुआ। Unity सर्वर से पुष्टि आने पर Reward Coin अपने-आप अपडेट होगा…';
-    });
-    // Unity S2S callbacks are asynchronous. Poll the server-side wallet briefly
-    // instead of reading it only once immediately after the video closes.
-    for(var attempt=0;attempt<20;attempt++){
-     await Future.delayed(const Duration(seconds:3));
-     if(!mounted)return;
-     await _load();
-     if(!mounted)return;
-     if(rewardCoins>balanceBeforeAd){
-      setState(()=>message='पुष्टि हो गई! आपके खाते में 1 Reward Coin जुड़ गया।');
-      break;
-     }
-     if(attempt==19){
-      setState(()=>message='विज्ञापन पूरा हुआ। Unity की सर्वर-पुष्टि अभी नहीं आई है। कुछ देर बाद इस पेज को दोबारा खोलें; पुष्टि होते ही Coin बैलेंस में दिखेगा।');
-     }
+   setState(() {
+    error=null;
+    message=completed
+      ?'विज्ञापन पूरा हुआ। Unity सर्वर से Coin की पुष्टि की जा रही है…'
+      :'विज्ञापन बंद हुआ। Unity सर्वर से जाँच की जा रही है कि विज्ञापन पूरा हुआ था या नहीं…';
+   });
+   // The mobile SDK completion callback can be missed even after the video
+   // visibly finishes. Always verify the authoritative wallet via S2S callback,
+   // regardless of the SDK boolean. Snapshot balance before opening the ad so
+   // a fast callback cannot be missed.
+   var credited=false;
+   for(var attempt=0;attempt<20;attempt++){
+    await Future.delayed(const Duration(seconds:3));
+    if(!mounted)return;
+    await _load();
+    if(!mounted)return;
+    if(rewardCoins>balanceBeforeAd){
+     credited=true;
+     setState(()=>message='पुष्टि हो गई! आपके खाते में 1 Reward Coin जुड़ गया।');
+     break;
     }
-   }else{
-    setState(()=>error='विज्ञापन पूरा नहीं हुआ या अभी उपलब्ध नहीं है। कोई Coin नहीं जोड़ा गया।');
+   }
+   if(!credited&&mounted){
+    setState(()=>message=completed
+      ?'विज्ञापन पूरा हुआ, लेकिन Unity की सर्वर-पुष्टि अभी नहीं आई है। Coin पुष्टि मिलने पर ही जुड़ेगा। थोड़ी देर बाद बैलेंस दोबारा देखें।'
+      :'Unity से विज्ञापन पूरा होने की पुष्टि नहीं मिली। इसलिए अभी Coin नहीं जोड़ा गया। अगर वीडियो पूरा चला था, तो कुछ देर बाद बैलेंस दोबारा देखें।');
    }
   }catch(e){if(mounted)setState(()=>error=e.toString());}
   finally{if(mounted)setState(()=>working=false);}
