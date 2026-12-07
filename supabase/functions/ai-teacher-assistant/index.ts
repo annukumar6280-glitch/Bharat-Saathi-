@@ -104,7 +104,7 @@ Deno.serve(async (req: Request) => {
         }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error("OpenAI HTTP " + response.status);
+      if (!response.ok) { const code = result?.error?.code ?? result?.error?.type; throw new Error("OpenAI HTTP " + response.status + (code ? " (" + String(code).slice(0, 80) + ")" : "")); }
       const answer = result?.choices?.[0]?.message?.content;
       if (typeof answer !== "string" || !answer.trim()) throw new Error("OpenAI returned an empty answer.");
       return json({ answer: answer.trim(), provider: "OpenAI", model: "gpt-4o-mini" });
@@ -116,7 +116,7 @@ Deno.serve(async (req: Request) => {
   if (geminiKey) {
     try {
       const response = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(geminiKey),
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(geminiKey),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -128,15 +128,15 @@ Deno.serve(async (req: Request) => {
                 ? [{ text: prompt }, { inlineData: { mimeType: imageMimeType, data: imageBase64 } }]
                 : [{ text: prompt }],
             }],
-            generationConfig: { maxOutputTokens: 1800, temperature: 0.35 },
+            generationConfig: { maxOutputTokens: 1800 },
           }),
         },
       );
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error("Gemini HTTP " + response.status);
+      if (!response.ok) { const code = result?.error?.status ?? result?.error?.message; throw new Error("Gemini HTTP " + response.status + (code ? " (" + String(code).slice(0, 100) + ")" : "")); }
       const answer = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? "").join("");
       if (typeof answer !== "string" || !answer.trim()) throw new Error("Gemini returned an empty answer.");
-      return json({ answer: answer.trim(), provider: "Gemini", model: "gemini-2.5-flash" });
+      return json({ answer: answer.trim(), provider: "Gemini", model: "gemini-3.5-flash-lite" });
     } catch (error) {
       failures.push(error instanceof Error ? error.message : "Gemini request failed");
     }
