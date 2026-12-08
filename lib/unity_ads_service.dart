@@ -14,6 +14,10 @@ class UnityAdsService {
   static const String interstitialPlacementId = 'BP_Interstitial_Android';
   static const String rewardedPlacementId = 'BP_Rewarded_Android';
 
+  // Prevent repeated full-screen interstitials from interrupting normal use.
+  static const Duration _interstitialCooldown = Duration(minutes: 10);
+  static DateTime? _lastInterstitialShownAt;
+
   static bool _initialized = false;
   static bool _initializing = false;
   static bool _fullScreenBusy = false;
@@ -50,12 +54,22 @@ class UnityAdsService {
 
   static Future<bool> showInterstitial() async {
     if (!_initialized || _fullScreenBusy) return false;
+    final now = DateTime.now();
+    final lastShown = _lastInterstitialShownAt;
+    if (lastShown != null && now.difference(lastShown) < _interstitialCooldown) {
+      debugPrint('Unity interstitial skipped: cooldown active');
+      return false;
+    }
+
     _fullScreenBusy = true;
+    var requestActive = true;
     final completer = Completer<bool>();
     try {
       UnityAds.load(
         placementId: interstitialPlacementId,
         onComplete: (placementId) {
+          if (!requestActive || completer.isCompleted) return;
+          _lastInterstitialShownAt = DateTime.now();
           UnityAds.showVideoAd(
             placementId: interstitialPlacementId,
             onComplete: (_) {
@@ -75,11 +89,15 @@ class UnityAdsService {
           if (!completer.isCompleted) completer.complete(false);
         },
       );
-      return await completer.future.timeout(const Duration(seconds: 45), onTimeout: () => false);
+      return await completer.future.timeout(
+        const Duration(seconds: 45),
+        onTimeout: () => false,
+      );
     } catch (error) {
       debugPrint('Unity interstitial error: $error');
       return false;
     } finally {
+      requestActive = false;
       _fullScreenBusy = false;
     }
   }
